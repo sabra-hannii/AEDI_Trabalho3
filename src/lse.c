@@ -59,6 +59,10 @@ void lse_percorrer(const t_lse *lista, t_lse_visitar cb_visitar) {
 t_elem *criar_elem_lse(void *carga) {
     t_elem *novo = malloc(sizeof(t_elem));
 
+    if (novo == NULL) {
+        return NULL;
+    }
+
     novo->carga = carga;
     novo->prox = NULL;
     return novo;
@@ -71,6 +75,9 @@ int lse_inserir_inicio(t_lse *lista, void *carga) {
 
     /* Criando um novo nó com a carga passado no argumento */
     t_elem *novo = criar_elem_lse(carga);
+    if (novo == NULL) {
+        return 0;
+    }
 
     novo->prox = lista->inicio;
     lista->inicio = novo;
@@ -164,12 +171,43 @@ void *lse_remover(t_lse *lista, const void *chave, t_comparador cmp) {
     return NULL;
 } /* TODO M04 */
 
-int lse_inserir_ordenado(t_lse *l, void *c, t_comparador cmp) {
-    (void) l;
-    (void) c;
-    (void) cmp;
-    return 0;
-} /* TODO M05 */
+/*
+ * Insere carga mantendo a lista ordenada (pre-condicao: ja ordenada pelo
+ * mesmo criterio de cmp). cmp(carga_existente, carga_nova).
+ * Empates: o novo vai DEPOIS dos iguais (estavel).
+ * Retorna 1 em sucesso; 0 para argumentos invalidos ou falha de alocacao
+ * (a lista nao muda em caso de falha). Nao copia a carga.
+ * Complexidade: tempo O(n), espaco O(1).
+ */
+int lse_inserir_ordenado(t_lse *lista, void *carga, t_comparador cmp) {
+    if (lista == NULL || cmp == NULL) {
+        return 0;
+    }
+
+    t_elem *novo = criar_elem_lse(carga);
+    if (novo == NULL) {
+        return 0;
+    }
+
+    t_elem *ant = NULL;
+    t_elem *atual = lista->inicio;
+
+    /* Avanca enquanto o existente for menor ou igual ao novo (estabilidade) */
+    while (atual != NULL && cmp(atual->carga, carga) <= 0) {
+        ant = atual;
+        atual = atual->prox;
+    }
+
+    novo->prox = atual;
+    if (ant == NULL) {
+        lista->inicio = novo;
+    } else {
+        ant->prox = novo;
+    }
+
+    lista->tamanho++;
+    return 1;
+}
 
 void lse_destruir(t_lse *l, void (*destruir)(void *)) {
     if (l == NULL) {
