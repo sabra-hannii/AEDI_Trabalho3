@@ -4,9 +4,9 @@
 #include <stdlib.h>
 
 struct player {
-    t_musica *atual;      /* referencia emprestada (biblioteca/chamador e dono) */
-    t_pilha *historico;   /* musicas anteriores; topo = mais recente */
-    t_pilha *avanco;      /* musicas "a frente" apos voltar */
+    t_musica *atual;
+    t_pilha *historico;
+    t_pilha *avanco;
 };
 
 t_player *player_criar(void) {
@@ -32,18 +32,11 @@ t_player *player_criar(void) {
     return p;
 }
 
-/* Esvazia a pilha sem liberar as musicas (referencias emprestadas). */
 static void esvaziar(t_pilha *pilha) {
     while (pilha_desempilhar(pilha) != NULL) {
-        /* apenas descarta as referencias */
     }
 }
 
-/*
- * Move a atual para 'destino' e recupera o topo de 'origem' como nova atual.
- * Consulta o topo antes de remover e so efetiva apos o empilhamento ter
- * sucesso; em falha o estado anterior permanece intacto. O(1).
- */
 static int transferir(t_player *p, t_pilha *origem, t_pilha *destino) {
     t_musica *proxima = (t_musica *) pilha_topo(origem);
     if (proxima == NULL) {
@@ -75,7 +68,7 @@ int player_reproduzir(t_player *p, t_musica *m) {
     }
 
     p->atual = m;
-    esvaziar(p->avanco); /* O(k), k = tamanho do avanco */
+    esvaziar(p->avanco);
     return 1;
 }
 
@@ -112,3 +105,9 @@ void player_destruir(t_player *p) {
     pilha_destruir(p->avanco, NULL);
     free(p);
 }
+
+void player_enfileirar(t_player *p, t_musica *m);
+
+t_musica *player_proxima(const t_player *p);
+
+void player_proximo(t_player *p);
