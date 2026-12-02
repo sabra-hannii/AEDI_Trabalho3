@@ -141,3 +141,149 @@
   M05: implementar `lse_inserir_ordenado` (inserção estável, depois dos iguais) e escrever os testes correspondentes.
 
   ---
+## Missão M05 — 23/11
+
+- **Integrantes e papéis:**
+  - SEBASTIAN LIMA GUEDES — CODIFICAÇÃO
+  - DAVI TELES DE MORAES — REVISÃO
+
+- **Objetivo:**
+  Implementar em `src/lse.c` a inserção ordenada genérica (`lse_inserir_ordenado`), sem expor `t_elem` e sem alterar o código das missões anteriores.
+
+- **O que implementamos:**
+  1. `lse_inserir_ordenado`: cria o nó com `criar_elem_lse` **antes** de mexer na lista; depois percorre com dois ponteiros (`ant` e `atual`), avançando enquanto `comparar(atual->carga, carga) <= 0`. Liga `novo->prox = atual` e, se `ant == NULL`, atualiza `inicio`; senão, `ant->prox = novo`. Incrementa `tamanho`. Retorna 1 no sucesso e 0 se `lista == NULL`, se `comparar == NULL` ou se faltar memória.
+  2. Completamos `missoes/M05/test_m05.c`, que no kit tinha `assert(1==0)` e trechos vazios: lista vazia, início, meio e fim, empates estáveis com `musica_t` por `id`, argumentos inválidos e esvaziar/reinserir.
+  3. `include/lse.h` não mudou: a assinatura já estava no kit.
+
+- **Decisão técnica e justificativa:**
+  O comparador é chamado como `comparar(carga_existente, carga_nova)`, com **duas cargas**. Na busca da M04 o segundo argumento era uma chave, então são usos diferentes do mesmo tipo `t_comparador`. A condição `<= 0` faz o novo elemento entrar **depois** dos iguais, o que garante a estabilidade (ordem de chegada preservada nos empates). Criar o nó antes de religar ponteiros faz com que uma falha de `malloc` deixe a lista intacta. A lista não copia a carga: guarda só o ponteiro. A complexidade é O(n) no tempo (pior caso: inserir no fim) e O(1) no espaço, contra O(1) da inserção no início, porque é preciso percorrer até achar a posição. A lista precisa estar ordenada pelo mesmo critério em todas as inserções; a operação não corrige uma lista desordenada.
+
+- **Problema encontrado e solução:**
+  1. No kit, `lse_inserir_ordenado` era um stub que devolvia 0 e o `test_m05.c` falhava de propósito com `assert(1==0)`. **Solução:** implementamos a função e escrevemos as asserções que faltavam, sem alterar nenhuma asserção fornecida.
+  2. O enunciado manda usar `make test_m05`, mas o `Makefile` da raiz não inclui os `Makefile.incremental` (`No rule to make target`). **Solução:** usar `make -f missoes/M05/Makefile.incremental test_m05`.
+
+- **Evidências de testes:**
+  - **Antes:** o esqueleto do kit falhava com `assert(1==0)`.
+  - **Depois:** `M05: todos os testes passaram.`
+  - Testes cobertos: lista vazia, início (menor que todos), fim (maior que todos), meio (25 entre 20 e 30, ordem final 10, 20, 25, 30), empates estáveis (5, primeira, segunda, terceira), `lista == NULL`, comparador `NULL` em lista vazia e com 1 elemento (lista não muda) e esvaziar por completo e reinserir 3, 1, 2.
+  - Regressão: `test_m03` e `test_m04` continuam passando.
+
+- **Próxima ação:**
+  M06: implementar o TAD Pilha por composição com a LSE (`pilha_criar`, `pilha_empilhar`, `pilha_desempilhar`, `pilha_topo`, `pilha_destruir`) e rodar `test_m06`.
+
+---
+
+## Missão M06 — 25/11
+
+- **Integrantes e papéis:**
+  - DAVI TELES DE MORAES — CODIFICAÇÃO
+  - SEBASTIAN LIMA GUEDES — REVISÃO
+
+- **Objetivo:**
+  Implementar em `src/pilha.c` uma pilha genérica LIFO por composição com a LSE, mantendo `struct pilha` privada e sem duplicar código de encadeamento.
+
+- **O que implementamos:**
+  1. `pilha_criar`: aloca a pilha, cria a lista com `lse_criar` e, se a lista falhar, libera a pilha antes de devolver `NULL` (sem alocação parcial).
+  2. `pilha_empilhar`: delega a `lse_inserir_inicio`. Retorna 1 no sucesso e 0 se a pilha for `NULL` ou se faltar memória.
+  3. `pilha_desempilhar`: delega a `lse_remover_inicio`, devolvendo a carga do topo sem liberá-la. Devolve `NULL` se a pilha for `NULL` ou estiver vazia.
+  4. `pilha_topo`: delega a `lse_primeiro`, consultando sem remover.
+  5. `pilha_destruir`: repassa o callback opcional a `lse_destruir` e libera o objeto pilha. `pilha_destruir(NULL, ...)` não faz nada.
+  6. Completamos o `missoes/M06/test_m06.c` e mantivemos o `tests/test_pilha.c` do kit.
+
+- **Decisão técnica e justificativa:**
+  A pilha é uma **composição**: `struct pilha { t_lse *lista; };`, com o **topo no início da lista**. Assim empilhar e desempilhar são O(1), porque inserir e remover no início da LSE são O(1). Se o topo fosse o fim, remover custaria O(n), pois a LSE não tem ponteiro para o penúltimo nó. A pilha só usa a interface pública de `lse.h`: não enxerga `t_elem` nem os campos de `t_lse`. **Quem libera o quê:** a pilha não copia cargas, e `pilha_desempilhar` devolve a carga ao chamador. Em `pilha_destruir`, o callback `NULL` libera só nós e a pilha (cargas emprestadas, como as músicas do futuro histórico). Um callback não nulo libera também cada carga restante, desde que ela tenha dono exclusivo. Usamos **cargas não nulas**, porque `NULL` como carga é ambíguo com pilha vazia, a mesma política da LSE (M03/M04).
+
+- **Problema encontrado e solução:**
+  1. Os stubs do kit não faziam alocação, e `pilha.c` precisava de `<stdlib.h>` para `malloc` e `free`. **Solução:** adicionamos o include e implementamos as funções.
+  2. Em `pilha_criar`, se `lse_criar` falhasse depois do `malloc` da pilha, o objeto vazava. **Solução:** `free(p)` antes de devolver `NULL`.
+  3. Mesmo problema de Makefile da M05: usamos `make -f missoes/M06/Makefile.incremental test_m06`.
+
+- **Evidências de testes:**
+  - **Depois:** `M06: todos os testes passaram.` e `test_pilha: OK`.
+  - Testes cobertos: pilha recém-criada (topo `NULL`), LIFO com a e b, topo duas vezes sem alterar a pilha, LIFO intercalado (saem b, c, a), reempilhar após esvaziar, duas pilhas independentes, destruição com callback (chamado só para as cargas restantes, `*c` preservado após desempilhar), pilha vazia com callback (não é chamado) e `pilha == NULL` em todas as operações.
+  - Regressão: `test_m03`, `test_m04` e `test_m05` continuam passando.
+  - Execução com AddressSanitizer e UBSan: sem erros nem vazamentos.
+
+- **Próxima ação:**
+  M07: criar `include/player.h` e `src/player.c` com o controlador de navegação (histórico e avanço) usando duas pilhas, e rodar `test_m07`.
+
+---
+
+## Missão M07 — 27/11
+
+- **Integrantes e papéis:**
+  - SEBASTIAN LIMA GUEDES — CODIFICAÇÃO
+  - DAVI TELES DE MORAES — REVISÃO
+
+- **Objetivo:**
+  Implementar o controlador de navegação `t_player` (`player_criar`, `player_reproduzir`, `player_anterior`, `player_avancar`, `player_atual`, `player_destruir`) com duas instâncias independentes do TAD Pilha, sem violar o encapsulamento.
+
+- **O que implementamos:**
+  1. `struct player` privada em `player.c`: `t_musica *atual`, `t_pilha *historico` e `t_pilha *avanco`.
+  2. `player_criar`: aloca o controlador, cria as duas pilhas e, se alguma falhar, libera o que já foi alocado antes de devolver `NULL`.
+  3. `player_reproduzir`: rejeita `p` ou `m` `NULL`; se `m` for a mesma referência da atual, retorna 1 sem alterar nada (o avanço é preservado). Se houver atual diferente, empilha-a no histórico; só depois seleciona a nova música e esvazia o avanço. A primeira reprodução não empilha `NULL`.
+  4. `transferir` (função auxiliar `static`): consulta o topo da origem, empilha a atual no destino e **só então** desempilha a origem e troca a atual. `player_anterior` usa histórico → avanço e `player_avancar` usa avanço → histórico.
+  5. `esvaziar`: descarta as referências de uma pilha sem liberar as músicas.
+  6. `player_atual` devolve a atual (ou `NULL`), e `player_destruir` libera as duas pilhas com callback `NULL` e o controlador, nunca as músicas.
+  7. `include/player.h` com guarda de inclusão e `#include "musica.h"`.
+
+- **Decisão técnica e justificativa:**
+  As músicas são **referências emprestadas**: a biblioteca (ou o chamador, nos testes) é a dona, então `pilha_destruir` é sempre chamada com callback `NULL`. Para que a falha de empilhamento não deixe o estado pela metade, a ordem das operações é: consultar o topo, empilhar no destino e só então remover da origem. Se `pilha_empilhar` falhar, nada mudou. Em `player_reproduzir`, a atual é empilhada **antes** de ser trocada pelo mesmo motivo. `player_anterior` e `player_avancar` são O(1); `player_reproduzir` é O(1) mais o custo de esvaziar o avanço, O(k), sendo k o tamanho do avanço. Nunca guardamos `NULL` nas pilhas, o que permite usar `pilha_desempilhar(...) != NULL` como condição de parada em `esvaziar`. A mesma música pode aparecer em posições diferentes do histórico. **Risco conhecido:** se a biblioteca excluir uma música ainda referenciada pelo player, a referência fica pendente; não há proteção nesta missão (exclusão segura fica para missão posterior).
+
+- **Problema encontrado e solução:**
+  1. O `player.h` estava em `src/include/`, fora do diretório de interfaces públicas, e a compilação com `-Iinclude` não o encontrava. **Solução:** movemos para `include/player.h`.
+  2. Os alvos `make test_m07` e `make test_missoes` do enunciado não existem no `Makefile` da raiz. **Solução:** `make -f missoes/M07/Makefile.incremental test_m07`.
+  3. Analisamos por inspeção as falhas de alocação, que o kit não simula: `player_criar` libera o parcial; em `player_reproduzir` e `transferir` a falha de `pilha_empilhar` retorna 0 com o estado anterior intacto.
+
+- **Evidências de testes:**
+  - **Depois:** `M07: todos os testes passaram.`
+  - Testes cobertos: controlador recém-criado (anterior e avançar retornam 0), primeira reprodução sem empilhar `NULL`, reproduzir A, B, C e voltar até o limite (terceira volta retorna 0), avançar até o fim, reproduzir a mesma referência (retorna 1, avanço preservado), ramificação (voltar e reproduzir D esvazia o avanço, depois volta para B e A), dois controladores independentes, controlador `NULL`, música `NULL` (estado preservado), destruir sem liberar as músicas e criar/destruir sem uso.
+  - Regressão: `test_m03` a `test_m06` continuam passando.
+  - Execução com AddressSanitizer e UBSan: sem erros nem vazamentos.
+
+- **Próxima ação:**
+  M08: implementar o TAD Fila por composição com a LSE e otimizar `lse_inserir_fim` com um ponteiro `fim`.
+
+---
+
+## Missão M08 — 30/11
+
+- **Integrantes e papéis:**
+  - DAVI TELES DE MORAES — CODIFICAÇÃO
+  - SEBASTIAN LIMA GUEDES — REVISÃO
+
+- **Objetivo:**
+  Etapa A: implementar o TAD Fila FIFO por composição com a LSE em `src/fila.c`. Etapa B: acrescentar `t_elem *fim` à representação privada de `struct lse` para que a inserção no final deixe de percorrer a lista, sem mudar nenhuma API.
+
+- **O que implementamos:**
+  1. `fila_criar`: aloca a fila, cria a lista e, se a lista falhar, libera a fila antes de devolver `NULL`.
+  2. `fila_enfileirar` delega a `lse_inserir_fim`, `fila_desenfileirar` a `lse_remover_inicio`, `fila_frente` a `lse_primeiro` e `fila_destruir` a `lse_destruir` (callback opcional; `NULL` não faz nada).
+  3. Em `lse.c`, `struct lse` ganhou `t_elem *fim`, mantido por **todas** as operações que alteram a estrutura:
+     - `lse_criar`: `fim = NULL`.
+     - `lse_inserir_inicio`: se a lista estava vazia, `fim = novo`.
+     - `lse_inserir_fim`: liga direto com `lista->fim->prox = novo` e atualiza `fim`; se vazia, `inicio = novo`.
+     - `lse_remover_inicio`: se a lista ficou vazia, `fim = NULL`.
+     - `lse_remover`: se o removido era o último (`atual == lista->fim`), `fim = ant` (vira `NULL` quando remove o único).
+     - `lse_inserir_ordenado`: se o novo ficou no final (`atual == NULL`), `fim = novo`, inclusive nos empates.
+     - `lse_destruir`: não precisou mudar, pois libera tudo a partir de `inicio`.
+  4. `criar_elem_lse` passou a ser `static`, para não vazar para fora de `lse.c`.
+
+- **Decisão técnica e justificativa:**
+  A fila é composição, como a pilha: `struct fila { t_lse *lista; };`, com a **frente no início** e a **entrada no fim**. Antes da otimização, `lse_inserir_fim` percorria os n nós (O(n)); agora liga o novo nó diretamente ao último, **sem percurso**, e passa a ser O(1), o que torna `fila_enfileirar` O(1). `fila_desenfileirar` e `fila_frente` já eram O(1), e `lse_inserir_ordenado`, `lse_remover` e `lse_destruir` continuam O(n). O custo é um ponteiro a mais por lista, O(1) de espaço. Invariantes mantidos: lista vazia tem `inicio == NULL`, `fim == NULL` e `tamanho == 0`; lista não vazia tem `inicio` e `fim` não nulos e `fim->prox == NULL`; com um nó, `inicio == fim`. A API pública de `lse.h` e os contratos anteriores não mudaram, e a política de carga `NULL` foi mantida (ambígua com fila vazia; os testes usam cargas não nulas).
+
+- **Problema encontrado e solução:**
+  1. A otimização só no `lse_inserir_fim` deixaria `fim` inconsistente nas outras operações. Os casos mais fáceis de esquecer eram remover o último nó (`fim` apontaria para memória liberada) e inserir ordenado no final (`fim` ficaria desatualizado). **Solução:** revisamos todas as operações que alteram a estrutura e tratamos cada uma, como listado acima.
+  2. Como `fim` é o ponteiro que sobra em remoções, remover o único elemento precisava zerar `inicio` e `fim` juntos. **Solução:** `lse_remover_inicio` zera `fim` ao esvaziar, e `lse_remover` faz `fim = ant`, que é `NULL` nesse caso.
+  3. Mesmo problema de Makefile das missões anteriores: `make -f missoes/M08/Makefile.incremental test_m08`.
+
+- **Evidências de testes:**
+  - **Depois:** `M08: testes aprovados` e `test_fila: OK`.
+  - Testes cobertos: FIFO (a primeira inserida é a primeira retirada), `fila_frente` sem remover, fila vazia e `NULL` (0 / `NULL`), destruição com e sem callback e sequências mistas da LSE (inserir início/fim/ordenado e remover início/por chave) para detectar erro no ponteiro `fim`.
+  - Inspeção do código: `lse_inserir_fim` não tem laço, e o `while` que percorria a lista foi removido.
+  - Regressão: `test_m03` a `test_m07` e `test_lse`, `test_pilha` e `test_fila` continuam passando.
+  - Execução com AddressSanitizer e UBSan: sem erros nem vazamentos.
+
+- **Próxima ação:**
+  M09: integrar a fila ao `t_player` (`player_enfileirar`, `player_proxima`, `player_proximo`) e rodar `test_m09`.
+
+---
