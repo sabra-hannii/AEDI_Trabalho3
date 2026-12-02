@@ -11,8 +11,8 @@ typedef struct elem {
 
 struct lse {
     t_elem *inicio;
+    t_elem *fim;
     int tamanho;
-    /* M08 (otimizacao opcional): t_elem *fim; */
 };
 
 t_lse *lse_criar(void) {
@@ -20,6 +20,7 @@ t_lse *lse_criar(void) {
 
     if (novaLista != NULL) {
         novaLista->inicio = NULL;
+        novaLista->fim = NULL;
         novaLista->tamanho = 0;
     }
 
@@ -56,7 +57,7 @@ void lse_percorrer(const t_lse *lista, t_lse_visitar cb_visitar) {
     }
 } /* TODO M02/M03 */
 
-t_elem *criar_elem_lse(void *carga) {
+static t_elem *criar_elem_lse(void *carga) {
     t_elem *novo = malloc(sizeof(t_elem));
 
     if (novo == NULL) {
@@ -79,6 +80,10 @@ int lse_inserir_inicio(t_lse *lista, void *carga) {
         return 0;
     }
 
+    if (lista->inicio == NULL) {
+        lista->fim = novo;
+    }
+
     novo->prox = lista->inicio;
     lista->inicio = novo;
     lista->tamanho++;
@@ -95,15 +100,13 @@ int lse_inserir_fim(t_lse *lista, void *carga) {
         return 0;
     }
 
+    /* Liga direto ao ultimo no (fim), sem percorrer a lista: O(1). */
     if (lista->inicio == NULL) {
         lista->inicio = novo;
     } else {
-        t_elem *cam = lista->inicio;
-        while (cam->prox != NULL) {
-            cam = cam->prox;
-        }
-        cam->prox = novo;
+        lista->fim->prox = novo;
     }
+    lista->fim = novo;
 
     lista->tamanho++;
     return 1;
@@ -119,6 +122,9 @@ void *lse_remover_inicio(t_lse *lista) {
     void *carga = prim->carga;
 
     lista->inicio = prim->prox;
+    if (lista->inicio == NULL) {
+        lista->fim = NULL;
+    }
     lista->tamanho--;
     free(prim);
 
@@ -159,6 +165,10 @@ void *lse_remover(t_lse *lista, const void *chave, t_comparador cmp) {
                 ant->prox = atual->prox;
             }
 
+            if (atual == lista->fim) {
+                lista->fim = ant;
+            }
+
             void *carga = atual->carga;
             free(atual);
             lista->tamanho--;
@@ -171,14 +181,6 @@ void *lse_remover(t_lse *lista, const void *chave, t_comparador cmp) {
     return NULL;
 } /* TODO M04 */
 
-/*
- * Insere carga mantendo a lista ordenada (pre-condicao: ja ordenada pelo
- * mesmo criterio de cmp). cmp(carga_existente, carga_nova).
- * Empates: o novo vai DEPOIS dos iguais (estavel).
- * Retorna 1 em sucesso; 0 para argumentos invalidos ou falha de alocacao
- * (a lista nao muda em caso de falha). Nao copia a carga.
- * Complexidade: tempo O(n), espaco O(1).
- */
 int lse_inserir_ordenado(t_lse *lista, void *carga, t_comparador cmp) {
     if (lista == NULL || cmp == NULL) {
         return 0;
@@ -203,6 +205,9 @@ int lse_inserir_ordenado(t_lse *lista, void *carga, t_comparador cmp) {
         lista->inicio = novo;
     } else {
         ant->prox = novo;
+    }
+    if (atual == NULL) {
+        lista->fim = novo;
     }
 
     lista->tamanho++;
