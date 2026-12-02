@@ -126,11 +126,140 @@ Para **cada função**, preencher:
 - **Invariantes:** a lista deixa de existir; não há invariante a preservar.
 - **Testes:** `tests/test_lse.c`; M02; M03 (`teste_destruicao_com_callback`, destruição com `NULL`); M04 (todas terminam com `lse_destruir(l, NULL)`).
 
-### `lse_inserir_ordenado` — M05 *(planejado; proposta de contrato)*
+### `lse_inserir_ordenado` — M05
 - **Assinatura:** `int lse_inserir_ordenado(t_lse *lista, void *carga, t_comparador comparar);`
-- **Pré-condições:** `lista` e `comparar` não nulos; a lista já está ordenada de forma crescente segundo `comparar`.
-- **Pós-condições:** o nó é inserido na posição que mantém a ordem; em empate, **depois** dos iguais já existentes (inserção estável); `tamanho` aumenta em 1.
-- **Retorno:** `1` sucesso; `0` se argumento inválido ou sem memória.
-- **Memória:** aloca um nó; não copia a carga.
-- **Invariantes:** preserva todas, mais "ordenada segundo `comparar`".
-- **Testes:** a escrever na M05. O stub atual devolve `0`.
+- **Pré-condições:** `lista != NULL` e `comparar != NULL` para haver sucesso (argumento `NULL` é tolerado e vira falha, sem `assert`). A lista já está ordenada de forma crescente pelo **mesmo critério** `comparar`; a função não corrige lista desordenada, e usar critérios diferentes em inserções na mesma lista deixa a posição do novo nó sem garantia. O comparador não modifica as cargas.
+- **Comparação:** chamada como `comparar(carga_existente, carga_nova)`; os dois argumentos são **cargas** (na busca por chave da M04, o segundo argumento é uma chave). O resultado é negativo, zero ou positivo conforme a primeira carga seja menor, igual ou maior que a segunda.
+- **Pós-condições:** em sucesso, o novo nó é inserido antes do primeiro nó cuja carga seja **maior** que a nova, ou no fim, se não houver. Em empate, entra **depois** dos iguais já existentes (inserção estável: preserva a ordem de chegada). `tamanho` aumenta exatamente em 1 e a ordem relativa dos demais nós não muda. Em falha, a lista fica intacta (o nó é alocado antes de qualquer religação).
+- **Retorno:** `1` sucesso; `0` se `lista == NULL`, `comparar == NULL` ou se faltar memória para o nó. Custo: tempo O(n) no pior caso (inserção no fim) e O(1) quando a posição é o início; espaço O(1) além do nó.
+- **Memória:** aloca um nó; guarda o **ponteiro** da carga, sem copiá-la (nenhuma cópia de `t_musica`). O chamador continua dono da carga.
+- **Invariantes:** preserva todas as invariantes da LSE (`inicio` aponta para o primeiro nó ou `NULL`; o último nó aponta para `NULL`; sem ciclos) e mantém a lista ordenada segundo `comparar`.
+- **Testes:** `missoes/M05/test_m05.c` (`teste_vazia_inicio_meio_fim`, `teste_duplicados_estaveis`, `teste_invalido_e_reinsercao`). A falha de alocação não é simulada.
+
+---
+
+## TAD `t_pilha` — M06
+
+A pilha é implementada por **composição** com a LSE: `struct pilha { t_lse *lista; };` é privada em `pilha.c` e o **topo é o início da lista**. Toda operação delega a funções públicas `lse_*`, sem acessar `t_elem` nem campos de `t_lse` e sem duplicar encadeamento. A pilha **não copia cargas** e deve receber cargas **não nulas** nesta missão, porque `NULL` é ambíguo com o retorno de pilha vazia.
+
+## Invariantes da pilha
+- Uma pilha válida tem `lista != NULL`, e a lista respeita as invariantes da LSE.
+- Ordem LIFO: `pilha_desempilhar` devolve as cargas na ordem inversa à empilhagem.
+- Instâncias são independentes (cada pilha tem a sua lista).
+
+### `pilha_criar` — M06
+- **Assinatura:** `t_pilha *pilha_criar(void);`
+- **Pré-condições:** nenhuma.
+- **Pós-condições:** pilha vazia, com uma lista vazia associada.
+- **Retorno:** ponteiro para a pilha; `NULL` se o `malloc` da pilha ou o `lse_criar` falhar. Em falha parcial (lista não criada), o objeto pilha já alocado é liberado, sem deixar alocação parcial.
+- **Memória:** aloca o `t_pilha` e, por `lse_criar`, o `t_lse`. O chamador libera com `pilha_destruir`.
+- **Invariantes:** estabelece as invariantes da pilha vazia.
+- **Testes:** `tests/test_pilha.c`; M06 (`lifo`, `independentes`, `propriedade`).
+
+### `pilha_empilhar` — M06
+- **Assinatura:** `int pilha_empilhar(t_pilha *pilha, void *carga);`
+- **Pré-condições:** `pilha != NULL` (`NULL` é tolerado e vira falha). `carga` não nula (ver acima) e válida enquanto estiver na pilha.
+- **Pós-condições:** em sucesso, a carga é o novo topo e o tamanho aumenta em 1. Em falha, a pilha fica inalterada.
+- **Retorno:** `1` sucesso; `0` se `pilha == NULL` ou se faltar memória. Delega a `lse_inserir_inicio`. Custo O(1).
+- **Memória:** aloca um nó; não copia a carga, e o chamador continua dono dela.
+- **Invariantes:** preserva todas.
+- **Testes:** `tests/test_pilha.c`; M06 (`lifo`, `independentes`, `propriedade`, `invalidos`).
+
+### `pilha_desempilhar` — M06
+- **Assinatura:** `void *pilha_desempilhar(t_pilha *pilha);`
+- **Pré-condições:** nenhuma (`NULL` e pilha vazia são tolerados).
+- **Pós-condições:** se havia elementos, o topo é removido e o tamanho diminui em 1. Em pilha vazia ou `NULL`, nada muda.
+- **Retorno:** carga do topo; `NULL` se a pilha estiver vazia ou for `NULL`. Delega a `lse_remover_inicio`. Custo O(1).
+- **Memória:** libera **somente o nó**. A carga é devolvida **sem ser liberada**, e a posse passa ao chamador.
+- **Invariantes:** preserva todas; ao remover o último elemento, a pilha volta ao estado de vazia.
+- **Testes:** `tests/test_pilha.c`; M06 (`lifo`, `independentes`, `propriedade`, `invalidos`).
+
+### `pilha_topo` — M06
+- **Assinatura:** `void *pilha_topo(const t_pilha *pilha);`
+- **Pré-condições:** nenhuma (`NULL` e pilha vazia são tolerados).
+- **Pós-condições:** pilha inalterada; o topo **não** é removido.
+- **Retorno:** carga do topo; `NULL` se a pilha estiver vazia ou for `NULL`. Delega a `lse_primeiro`. Custo O(1).
+- **Memória:** nenhuma; a posse da carga não muda.
+- **Invariantes:** apenas lê.
+- **Testes:** M06 (`lifo`: duas consultas seguidas devolvem o mesmo topo; `independentes`; `invalidos`).
+
+### `pilha_destruir` — M06
+- **Assinatura:** `void pilha_destruir(t_pilha *pilha, void (*destruir_carga)(void *));`
+- **Pré-condições:** `pilha` pode ser `NULL` (nada acontece) e não pode ser usada depois da chamada. `destruir_carga` pode ser `NULL`.
+- **Pós-condições:** todos os nós, a lista e o objeto pilha são liberados. Com `destruir_carga != NULL`, ele é chamado **uma vez por carga ainda na pilha**; cargas já desempilhadas não são afetadas. Com `destruir_carga == NULL`, as cargas ficam intactas (referências emprestadas, como as músicas da biblioteca).
+- **Retorno:** `void`. Repassa o callback a `lse_destruir`. Custo O(n), desconsiderando o custo do callback.
+- **Memória:** libera nós, lista e pilha sempre; libera cargas só via callback.
+- **Invariantes:** a pilha deixa de existir.
+- **Testes:** `tests/test_pilha.c`; M06 (`propriedade`, com e sem callback e pilha vazia; `invalidos`, com `NULL`).
+
+---
+
+## TAD `t_player` — M07
+
+O controlador de navegação é implementado por **composição de duas pilhas** independentes. A representação é privada em `player.c`:
+`struct player { t_musica *atual; t_pilha *historico; t_pilha *avanco; };`
+Usa apenas a interface pública de `pilha.h`. As músicas são **referências emprestadas**: o player nunca as aloca nem as libera, e a biblioteca (ou o chamador, nos testes) é a proprietária.
+
+## Invariantes do player
+- `atual == NULL` somente antes da primeira reprodução; nesse estado as duas pilhas estão vazias.
+- As pilhas `historico` e `avanco` **nunca armazenam `NULL`**.
+- O topo de `historico` é a música tocada imediatamente antes da atual; o topo de `avanco` é a próxima, depois de voltar.
+- A mesma música pode aparecer em posições diferentes do histórico (por exemplo, A, B, A), mas selecionar a mesma referência que já é a atual não altera nada.
+- Uma nova reprodução esvazia o `avanco` (ramificação do histórico).
+
+### `player_criar` — M07
+- **Assinatura:** `t_player *player_criar(void);`
+- **Pré-condições:** nenhuma.
+- **Pós-condições:** sem música atual e com histórico e avanço vazios.
+- **Retorno:** ponteiro para o controlador; `NULL` em falha. Em falha parcial libera o que já alocou (se `avanco` falhar, destrói `historico` e libera o controlador).
+- **Memória:** aloca o `t_player` e duas pilhas. O chamador libera com `player_destruir`.
+- **Invariantes:** estabelece o estado inicial.
+- **Testes:** M07 (`navegacao`, `independentes`, `invalidos`).
+
+### `player_reproduzir` — M07
+- **Assinatura:** `int player_reproduzir(t_player *p, t_musica *m);`
+- **Pré-condições:** `p != NULL` e `m != NULL` (violação é rejeitada com retorno 0, sem `assert`). `m` deve permanecer válida enquanto referenciada pelo player.
+- **Pós-condições:**
+  - Se `m` é a mesma referência da atual: sucesso **sem alteração** (o avanço é preservado).
+  - Caso contrário: se havia música atual, ela é empilhada no `historico`; `m` passa a ser a atual; o `avanco` é esvaziado, sem liberar as músicas. A primeira reprodução não empilha `NULL`.
+  - Se o empilhamento falhar, retorna 0 com o estado anterior intacto (o `avanco` só é esvaziado depois do sucesso).
+- **Retorno:** `1` sucesso; `0` se `p` ou `m` forem `NULL` ou se faltar memória. Custo O(1) quando o avanço está vazio e O(k) para esvaziá-lo, com k o tamanho do avanço.
+- **Memória:** aloca um nó no histórico quando há música atual; não copia nem libera músicas.
+- **Invariantes:** preserva todas.
+- **Testes:** M07 (`navegacao`, `independentes`, `invalidos`).
+
+### `player_anterior` — M07
+- **Assinatura:** `int player_anterior(t_player *p);`
+- **Pré-condições:** nenhuma (`NULL` é tolerado e vira falha).
+- **Pós-condições:** se o histórico estiver vazio, nada muda. Caso contrário, a atual é empilhada no `avanco` e o topo do `historico` passa a ser a atual e sai do histórico. A ordem é: consultar o topo, empilhar no destino e só então desempilhar da origem, de modo que uma falha de alocação deixe o estado anterior intacto.
+- **Retorno:** `1` se voltou; `0` se `p == NULL`, se o histórico estiver vazio ou se faltar memória. Custo O(1).
+- **Memória:** aloca um nó no `avanco`; libera o nó do `historico`. Músicas intactas.
+- **Invariantes:** preserva todas.
+- **Testes:** M07 (`navegacao`, `independentes`, `invalidos`).
+
+### `player_avancar` — M07
+- **Assinatura:** `int player_avancar(t_player *p);`
+- **Pré-condições:** nenhuma (`NULL` é tolerado e vira falha).
+- **Pós-condições:** operação simétrica a `player_anterior`, com o `avanco` como origem e o `historico` como destino.
+- **Retorno:** `1` se avançou; `0` se `p == NULL`, se o avanço estiver vazio ou se faltar memória. Custo O(1).
+- **Memória:** aloca um nó no `historico`; libera o nó do `avanco`. Músicas intactas.
+- **Invariantes:** preserva todas.
+- **Testes:** M07 (`navegacao`, `invalidos`).
+
+### `player_atual` — M07
+- **Assinatura:** `t_musica *player_atual(const t_player *p);`
+- **Pré-condições:** nenhuma.
+- **Pós-condições:** controlador inalterado.
+- **Retorno:** a referência da música atual; `NULL` se não houver música ou se `p == NULL`. Custo O(1).
+- **Memória:** nenhuma; a posse da música não muda.
+- **Invariantes:** apenas lê.
+- **Testes:** M07 (`navegacao`, `independentes`, `invalidos`).
+
+### `player_destruir` — M07
+- **Assinatura:** `void player_destruir(t_player *p);`
+- **Pré-condições:** `p` pode ser `NULL` (nada acontece) e não pode ser usado depois da chamada.
+- **Pós-condições:** as duas pilhas e o controlador são liberados. As músicas (a atual e as das pilhas) **nunca** são liberadas, e pilhas de outros controladores não são afetadas.
+- **Retorno:** `void`. Usa `pilha_destruir(..., NULL)`. Custo O(n), com n o total de referências nas duas pilhas.
+- **Memória:** libera pilhas e controlador; não libera músicas.
+- **Invariantes:** o controlador deixa de existir.
+- **Testes:** M07 (`navegacao`, com verificação de que as músicas continuam intactas; `independentes`; `invalidos`).
