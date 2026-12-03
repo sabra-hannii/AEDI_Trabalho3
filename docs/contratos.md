@@ -13,6 +13,8 @@ Para **cada função**, preencher:
 - `tamanho == 0` se e somente se `inicio == NULL`.
 - Há exatamente `tamanho` nós alcançáveis a partir de `inicio`.
 - O último nó aponta para `NULL` e não há ciclos.
+- (M08) `fim == NULL` se e somente se `inicio == NULL`.
+- (M08) Se a lista não está vazia, `fim` aponta para o último nó (`fim->prox == NULL`); com um único nó, `inicio == fim`.
 
 ### `musica_criar` — M01
 - **Assinatura:** `t_musica *musica_criar(int id, const char *titulo, const char *artista, int duracao);`
@@ -42,7 +44,7 @@ Para **cada função**, preencher:
 - **Pós-condições:** lista vazia (`inicio == NULL`, `tamanho == 0`).
 - **Retorno:** ponteiro para a lista; `NULL` se `malloc` falhar.
 - **Memória:** aloca apenas o `t_lse`. O chamador libera com `lse_destruir`.
-- **Invariantes:** estabelece as invariantes da lista vazia.
+- **Invariantes:** estabelece as invariantes da lista vazia. (M08: `fim == NULL`.)
 - **Testes:** `tests/test_lse.c`; M02 `teste_lista_vazia`; M03 `teste_lista_vazia`.
 
 ### `lse_tamanho` — M02
@@ -69,16 +71,16 @@ Para **cada função**, preencher:
 - **Pós-condições:** em sucesso, o novo nó é o primeiro e aponta para o antigo primeiro; `tamanho` aumenta em 1; a ordem relativa dos demais nós não muda. Em falha, a lista fica intacta.
 - **Retorno:** `1` sucesso; `0` se `lista == NULL` ou se faltar memória para o nó. Custo O(1).
 - **Memória:** aloca um nó; guarda o **ponteiro** da carga, sem copiá-la. O chamador continua dono da carga.
-- **Invariantes:** preserva todas (lista vazia → `inicio` passa a ser o novo nó, que tem `prox == NULL`).
+- **Invariantes:** preserva todas (lista vazia → `inicio` passa a ser o novo nó, que tem `prox == NULL`). M08: se a lista estava vazia, o novo nó também passa a ser o `fim`.
 - **Testes:** `tests/test_lse.c`; M03 (`teste_encadeamento_e_percurso`, `teste_carga_generica` e `lse_inserir_inicio(NULL, NULL) == 0`); M04 (`teste_remocao_e_reinsercao`, `teste_argumentos_invalidos`).
 
 ### `lse_inserir_fim` — M04
 - **Assinatura:** `int lse_inserir_fim(t_lse *lista, void *carga);`
 - **Pré-condições:** as mesmas de `lse_inserir_inicio`.
 - **Pós-condições:** em sucesso, o novo nó é o último (`prox == NULL`) e o antecessor aponta para ele; `tamanho` aumenta em 1; em lista vazia, `inicio` aponta para o novo nó. Em falha, a lista fica intacta.
-- **Retorno:** `1` sucesso; `0` se `lista == NULL` ou sem memória. Custo O(n): a M04 não tem ponteiro `fim` e percorre a cadeia.
+- **Retorno:** `1` sucesso; `0` se `lista == NULL` ou sem memória. Custo O(1) a partir da M08, com o ponteiro `fim` (na M04 era O(n), pois percorria a cadeia). O comportamento observável é o mesmo.
 - **Memória:** aloca um nó; não copia a carga.
-- **Invariantes:** preserva todas.
+- **Invariantes:** preserva todas. M08: o novo nó passa a ser o `fim`.
 - **Testes:** M04 (`teste_inserir_fim_e_buscar`, `teste_remover_cabeca_meio_cauda`, `teste_remocao_e_reinsercao`, `teste_generico_musicas`, `teste_argumentos_invalidos`).
 
 ### `lse_remover_inicio` — M04
@@ -87,7 +89,7 @@ Para **cada função**, preencher:
 - **Pós-condições:** se havia nós, o primeiro é desligado, `inicio` avança para o seguinte e `tamanho` diminui em 1. Em lista vazia ou `NULL`, nada muda.
 - **Retorno:** carga do nó removido; `NULL` se `lista == NULL` ou lista vazia. Custo O(1).
 - **Memória:** libera **somente o nó**. A carga é devolvida e a posse passa ao chamador.
-- **Invariantes:** preserva todas; ao remover o único nó, `inicio == NULL` e `tamanho == 0`.
+- **Invariantes:** preserva todas; ao remover o único nó, `inicio == NULL` e `tamanho == 0`. M08: ao esvaziar a lista, `fim` volta a `NULL`.
 - **Testes:** `tests/test_lse.c`; M04 (`teste_remover_inicio`, `teste_argumentos_invalidos`).
 
 ### `lse_buscar` — M04
@@ -105,7 +107,7 @@ Para **cada função**, preencher:
 - **Pós-condições:** remove **apenas o primeiro** nó correspondente. Se era o primeiro, `inicio` avança; caso contrário, o antecessor passa a apontar para o sucessor. `tamanho` diminui em 1. Se não houver correspondência, nada muda.
 - **Retorno:** carga removida; `NULL` se não encontrou, se `lista == NULL` ou se `comparar == NULL`. Custo O(n).
 - **Memória:** libera **somente o nó**; a carga volta ao chamador, que decide se a destrói.
-- **Invariantes:** preserva todas; remover o último nó da cadeia deixa o novo último com `prox == NULL`.
+- **Invariantes:** preserva todas; remover o último nó da cadeia deixa o novo último com `prox == NULL`. M08: se o nó removido era o `fim`, o `fim` passa a ser o anterior (`NULL` se era o único).
 - **Testes:** M04 (`teste_remover_cabeca_meio_cauda`, `teste_remover_chave_duplicada`, `teste_remocao_e_reinsercao`, `teste_generico_musicas`, `teste_argumentos_invalidos`).
 
 ### `lse_percorrer` — M03
@@ -133,7 +135,7 @@ Para **cada função**, preencher:
 - **Pós-condições:** em sucesso, o novo nó é inserido antes do primeiro nó cuja carga seja **maior** que a nova, ou no fim, se não houver. Em empate, entra **depois** dos iguais já existentes (inserção estável: preserva a ordem de chegada). `tamanho` aumenta exatamente em 1 e a ordem relativa dos demais nós não muda. Em falha, a lista fica intacta (o nó é alocado antes de qualquer religação).
 - **Retorno:** `1` sucesso; `0` se `lista == NULL`, `comparar == NULL` ou se faltar memória para o nó. Custo: tempo O(n) no pior caso (inserção no fim) e O(1) quando a posição é o início; espaço O(1) além do nó.
 - **Memória:** aloca um nó; guarda o **ponteiro** da carga, sem copiá-la (nenhuma cópia de `t_musica`). O chamador continua dono da carga.
-- **Invariantes:** preserva todas as invariantes da LSE (`inicio` aponta para o primeiro nó ou `NULL`; o último nó aponta para `NULL`; sem ciclos) e mantém a lista ordenada segundo `comparar`.
+- **Invariantes:** preserva todas as invariantes da LSE (`inicio` aponta para o primeiro nó ou `NULL`; o último nó aponta para `NULL`; sem ciclos) e mantém a lista ordenada segundo `comparar`. M08: se o nó entra no final (inclusive em empates), ele passa a ser o `fim`.
 - **Testes:** `missoes/M05/test_m05.c` (`teste_vazia_inicio_meio_fim`, `teste_duplicados_estaveis`, `teste_invalido_e_reinsercao`). A falha de alocação não é simulada.
 
 ---
@@ -263,3 +265,61 @@ Usa apenas a interface pública de `pilha.h`. As músicas são **referências em
 - **Memória:** libera pilhas e controlador; não libera músicas.
 - **Invariantes:** o controlador deixa de existir.
 - **Testes:** M07 (`navegacao`, com verificação de que as músicas continuam intactas; `independentes`; `invalidos`).
+
+**Referências pendentes:** se a biblioteca excluir uma música enquanto ela ainda estiver referenciada por `atual`, `historico` ou `avanco`, a referência fica pendente. Nesta missão não há proteção contra isso; a exclusão segura fica para uma missão posterior.
+
+---
+
+## TAD `t_fila` — M08
+
+A fila é implementada por **composição** com a LSE: `struct fila { t_lse *lista; };` é privada em `fila.c`, a **frente é o início da lista** e a inserção é feita no **fim**. Toda operação delega a funções públicas `lse_*`, sem acessar `t_elem` nem campos de `t_lse` e sem duplicar encadeamento. A fila **não copia cargas** e deve receber cargas **não nulas**, porque `NULL` é ambíguo com o retorno de fila vazia.
+
+## Invariantes da fila
+- Uma fila válida tem `lista != NULL`, e a lista respeita as invariantes da LSE (incluindo as do `fim`).
+- Ordem FIFO: `fila_desenfileirar` devolve as cargas na ordem de chegada.
+- Instâncias são independentes (cada fila tem a sua lista).
+
+### `fila_criar` — M08
+- **Assinatura:** `t_fila *fila_criar(void);`
+- **Pré-condições:** nenhuma.
+- **Pós-condições:** fila vazia, com uma lista vazia associada.
+- **Retorno:** ponteiro para a fila; `NULL` se o `malloc` da fila ou o `lse_criar` falhar. Em falha parcial (lista não criada), o objeto fila já alocado é liberado.
+- **Memória:** aloca o `t_fila` e, por `lse_criar`, o `t_lse`. O chamador libera com `fila_destruir`.
+- **Invariantes:** estabelece as invariantes da fila vazia.
+- **Testes:** `tests/test_fila.c`; M08 (`fifo`, `propriedade`).
+
+### `fila_enfileirar` — M08
+- **Assinatura:** `int fila_enfileirar(t_fila *fila, void *carga);`
+- **Pré-condições:** `fila != NULL` (`NULL` é tolerado e vira falha). `carga` não nula e válida enquanto estiver na fila.
+- **Pós-condições:** em sucesso, a carga é o novo último elemento e o tamanho aumenta em 1. Em falha, a fila fica inalterada.
+- **Retorno:** `1` sucesso; `0` se `fila == NULL` ou se faltar memória. Delega a `lse_inserir_fim`. Custo O(1), graças ao ponteiro `fim` da LSE.
+- **Memória:** aloca um nó; não copia a carga, e o chamador continua dono dela.
+- **Invariantes:** preserva todas.
+- **Testes:** `tests/test_fila.c`; M08 (`fifo`, `propriedade`).
+
+### `fila_desenfileirar` — M08
+- **Assinatura:** `void *fila_desenfileirar(t_fila *fila);`
+- **Pré-condições:** nenhuma (`NULL` e fila vazia são tolerados).
+- **Pós-condições:** se havia elementos, o da frente é removido e o tamanho diminui em 1. Em fila vazia ou `NULL`, nada muda.
+- **Retorno:** carga da frente; `NULL` se a fila estiver vazia ou for `NULL`. Delega a `lse_remover_inicio`. Custo O(1).
+- **Memória:** libera **somente o nó**. A carga é devolvida **sem ser liberada**, e a posse passa ao chamador.
+- **Invariantes:** preserva todas; ao remover o último elemento, a fila volta ao estado de vazia (e o `fim` da lista volta a `NULL`).
+- **Testes:** `tests/test_fila.c`; M08 (`fifo`, `propriedade`).
+
+### `fila_frente` — M08
+- **Assinatura:** `void *fila_frente(const t_fila *fila);`
+- **Pré-condições:** nenhuma (`NULL` e fila vazia são tolerados).
+- **Pós-condições:** fila inalterada; a frente **não** é removida.
+- **Retorno:** carga da frente; `NULL` se a fila estiver vazia ou for `NULL`. Delega a `lse_primeiro`. Custo O(1).
+- **Memória:** nenhuma; a posse da carga não muda.
+- **Invariantes:** apenas lê.
+- **Testes:** M08 (`fifo`: duas consultas seguidas devolvem a mesma carga; fila vazia; fila `NULL`).
+
+### `fila_destruir` — M08
+- **Assinatura:** `void fila_destruir(t_fila *fila, void (*destruir_carga)(void *));`
+- **Pré-condições:** `fila` pode ser `NULL` (nada acontece) e não pode ser usada depois da chamada. `destruir_carga` pode ser `NULL`.
+- **Pós-condições:** todos os nós, a lista e o objeto fila são liberados. Com `destruir_carga != NULL`, ele é chamado **uma vez por carga ainda na fila**; cargas já desenfileiradas não são afetadas. Com `destruir_carga == NULL`, as cargas ficam intactas (referências emprestadas, como as músicas da biblioteca).
+- **Retorno:** `void`. Repassa o callback a `lse_destruir`. Custo O(n), desconsiderando o custo do callback.
+- **Memória:** libera nós, lista e fila sempre; libera cargas só via callback.
+- **Invariantes:** a fila deixa de existir.
+- **Testes:** `tests/test_fila.c`; M08 (`fifo`, com `NULL`; `propriedade`, com callback).

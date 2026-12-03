@@ -105,9 +105,3 @@ void player_destruir(t_player *p) {
     pilha_destruir(p->avanco, NULL);
     free(p);
 }
-
-void player_enfileirar(t_player *p, t_musica *m);
-
-t_musica *player_proxima(const t_player *p);
-
-void player_proximo(t_player *p);

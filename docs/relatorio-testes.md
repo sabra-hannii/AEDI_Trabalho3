@@ -57,15 +57,27 @@ Todos os testes abaixo foram executados. O único que falhou (T16a) foi corrigid
 | T58 | M07 | `player_reproduzir` | música `NULL`, sem atual e com atual | retorna 0; estado preservado (sem atual, ou atual = a) | conforme | OK |
 | T59 | M07 | `player_destruir` | destruir o controlador após a navegação | músicas a, b, c, d continuam com os `id` originais (não são liberadas) | conforme | OK |
 | T60 | M07 | `player_criar`, `player_destruir` | criar e destruir sem usar | sem erro | conforme | OK |
+| T70 | M08 | `fila_criar`, `fila_frente`, `fila_desenfileirar` | fila recém-criada | fila não nula; frente `NULL`; desenfileirar devolve `NULL` | conforme | OK |
+| T71 | M08 | `fila_enfileirar`, `fila_frente` | enfileirar a e b | retorna 1 nas duas; frente = a (duas consultas seguidas, sem remover) | conforme | OK |
+| T72 | M08 | `fila_desenfileirar`, `fila_enfileirar` | FIFO intercalado: desenfileirar a, enfileirar c, desenfileirar até esvaziar | saem a, b, c na ordem de chegada; depois `NULL` | conforme | OK |
+| T73 | M08 | `fila_enfileirar`, `fila_desenfileirar` | reenfileirar a depois de esvaziar | retorna 1; desenfileirar devolve a | conforme | OK |
+| T74 | M08 | `fila_enfileirar`, `fila_desenfileirar` | duas filas f e g | operações em f não afetam g | conforme | OK |
+| T75 | M08 | `fila_destruir` | sem callback, cargas em variáveis locais | cargas intactas; sem falha | conforme | OK |
+| T76 | M08 | `fila_destruir` | cargas no heap; desenfileirar a e liberar manualmente; destruir com callback `liberar` | callback chamado 1 vez (só a carga restante) | conforme | OK |
+| T77 | M08 | `fila_enfileirar`, `fila_frente`, `fila_desenfileirar`, `fila_destruir` | `fila == NULL` | 0 / `NULL` / `NULL`; destruir não faz nada | conforme | OK |
+| T78 | M08 | `fila_enfileirar`, `fila_desenfileirar` | `tests/test_fila.c`: enfileirar a, b; desenfileirar até esvaziar | saem a, b; depois `NULL` (`test_fila: OK`) | conforme | OK |
+| T79 | M08 | `lse_inserir_fim`, `lse_remover` | lista [a, b]: remover a cauda (b) e inserir c no fim | c passa a ser o último; encadeamento íntegro (o `fim` voltou ao nó anterior) | conforme | OK |
+| T80 | M08 | `lse_inserir_ordenado`, `lse_inserir_fim`, `lse_remover_inicio` | inserir d e e (empate) no final de forma ordenada e depois b no fim | tamanho 5; esvaziar pelo início devolve a, c, d, e, b | conforme | OK |
+| T81 | M08 | `lse_remover_inicio`, `lse_inserir_ordenado`, `lse_remover`, `lse_inserir_fim` | esvaziar a lista, inserir ordenado, remover o único elemento e inserir no fim | tamanho 0 após esvaziar; reutilização correta a cada passagem pela lista vazia | conforme | OK |
 
 ## Casos-limite
-- **Estrutura vazia:** coberta em T03 a T06 (`lse_criar`, `lse_tamanho`, `lse_primeiro`, `lse_destruir`), T12 (`lse_percorrer`), T24 (`lse_remover`), T25 (`lse_remover_inicio`), T30 (`lse_inserir_ordenado`), T40 (pilha vazia), T47 (`pilha_destruir` em pilha vazia) e T50 (player sem música). Uma lista esvaziada por remoções volta a se comportar como lista nova (T25, T27, T36).
-- **Estrutura com um elemento:** coberta em T10 (`lse_inserir_inicio`), T23 e T25 (remoção do único elemento, que deixa a lista vazia e consistente), T27 (reinserção depois de esvaziar), T30 (primeiro elemento da inserção ordenada), T44 (reempilhar após esvaziar) e T51 (uma única música: o histórico continua vazio).
+- **Estrutura vazia:** coberta em T03 a T06 (`lse_criar`, `lse_tamanho`, `lse_primeiro`, `lse_destruir`), T12 (`lse_percorrer`), T24 (`lse_remover`), T25 (`lse_remover_inicio`), T30 (`lse_inserir_ordenado`), T40 (pilha vazia), T47 (`pilha_destruir` em pilha vazia), T50 (player sem música) e T70 (fila vazia). Uma lista esvaziada por remoções volta a se comportar como lista nova (T25, T27, T36, T81).
+- **Estrutura com um elemento:** coberta em T10 (`lse_inserir_inicio`), T23 e T25 (remoção do único elemento, que deixa a lista vazia e consistente), T27 (reinserção depois de esvaziar), T30 (primeiro elemento da inserção ordenada), T44 (reempilhar após esvaziar), T51 (uma única música: o histórico continua vazio) e T73 (reenfileirar após esvaziar).
 - **Chave inexistente:** coberta em T22 (`lse_buscar`) e em T24 e T26 (`lse_remover` devolve `NULL` e não altera a lista).
 - **Chave duplicada / empates:** T26 confirma que `lse_buscar` e `lse_remover` atuam só na primeira ocorrência. T34 confirma que `lse_inserir_ordenado` preserva a ordem de chegada entre elementos de mesma chave.
 - **Posição da inserção ordenada:** início (T31), fim (T32) e meio (T33), além de lista vazia (T30).
 - **Mesma música (M07):** selecionar a referência que já é a atual não altera o estado nem o avanço (T54). A mesma música pode aparecer em posições diferentes do histórico.
-- **Argumentos inválidos:** T17, T29, T35, T48, T57 e T58 cobrem lista, pilha ou controlador `NULL`, comparador `NULL` e música `NULL`. `lse_destruir(NULL, ...)`, `pilha_destruir(NULL, ...)` e `player_destruir(NULL)` são aceitos e não fazem nada, conforme os contratos.
+- **Argumentos inválidos:** T17, T29, T35, T48, T57, T58 e T77 cobrem lista, pilha, fila ou controlador `NULL`, comparador `NULL` e música `NULL`. `lse_destruir(NULL, ...)`, `pilha_destruir(NULL, ...)`, `fila_destruir(NULL, ...)` e `player_destruir(NULL)` são aceitos e não fazem nada, conforme os contratos.
 - **Falha de alocação (estratégia de simulação):** não foi testada de forma automática. As opções avaliadas para simular são:
   - embrulhar o `malloc` com `-Wl,--wrap=malloc`, com uma variável de controle que faz a N-ésima chamada devolver `NULL`;
   - limitar a memória do processo com `ulimit -v`.
@@ -76,8 +88,26 @@ Todos os testes abaixo foram executados. O único que falhou (T16a) foi corrigid
   - `player_criar` libera o que já alocou se uma das pilhas falhar.
   - `player_reproduzir` empilha a atual no histórico antes de trocar a atual e de esvaziar o avanço; se o empilhamento falhar, retorna 0 com o estado intacto.
   - `player_anterior` e `player_avancar` consultam o topo, empilham no destino e só então desempilham da origem, preservando o estado em caso de falha.
-- **Limitação conhecida (carga `NULL`):** `lse_primeiro` devolve `NULL` tanto para lista vazia quanto para um primeiro nó com carga `NULL` (ver "Carga `NULL`" nos contratos). Por isso os testes de `lse_buscar` e `lse_remover` não usam carga `NULL`, e só `lse_tamanho` diferencia os dois casos. Pela mesma razão, a pilha não aceita `NULL` como carga útil (ambíguo com pilha vazia), e o player não armazena `NULL` nas pilhas.
+  - `fila_criar` libera o objeto fila se `lse_criar` falhar.
+  - `lse_inserir_fim` aloca o nó antes de tocar no `fim`, então a lista fica intacta se a alocação falhar.
+- **Estados do ponteiro `fim` (M08):** o `fim` é privado e só é observável pelo comportamento de `lse_inserir_fim`. T79 a T81 cobrem remover a cauda e inserir no fim, inserir ordenado no final (com empate) e esvaziar e reutilizar a lista.
+- **Limitação conhecida (carga `NULL`):** `lse_primeiro` devolve `NULL` tanto para lista vazia quanto para um primeiro nó com carga `NULL` (ver "Carga `NULL`" nos contratos). Por isso os testes de `lse_buscar` e `lse_remover` não usam carga `NULL`, e só `lse_tamanho` diferencia os dois casos. Pela mesma razão, a pilha e a fila não aceitam `NULL` como carga útil (ambíguo com estrutura vazia), e o player não armazena `NULL` nas pilhas.
 - **Referências pendentes (M07):** o player guarda referências emprestadas. Se a biblioteca excluir uma música ainda referenciada, a referência fica pendente. Não há teste nem proteção nesta missão; a exclusão segura fica para uma missão posterior.
+
+## Otimização do ponteiro `fim` (M08)
+O teste `test_m08` foi executado **antes** (só com a fila, `lse_inserir_fim` ainda percorrendo a lista) e **depois** da otimização.
+
+| Item | Antes | Depois |
+|---|---|---|
+| `test_m08` | aprovados | aprovados |
+| `test_fila` | OK | OK |
+| Laços `while` em `lse_inserir_fim` (inspeção do código) | 1 | 0 |
+| Custo de `lse_inserir_fim` / `fila_enfileirar` | O(n) | O(1) |
+| Regressão (M02 a M08, `test_lse`, `test_pilha`, `test_musica`) | n/a | todos passam |
+
+**Verificação dos testes (mutação):** reintroduzimos de propósito o esquecimento de atualizar o `fim` e conferimos que `test_m08` falha em cada caso: `lse_inserir_inicio` em lista vazia, `lse_remover` do último nó, `lse_inserir_ordenado` no final e `lse_inserir_fim`.
+
+**Caso não detectável por teste:** esquecer de zerar o `fim` em `lse_remover_inicio` ao esvaziar a lista não altera nenhum comportamento observável, porque todos os caminhos de inserção reescrevem o `fim` em lista vazia antes de usá-lo. Mesmo assim viola o invariante (vazia ⇒ `fim == NULL`) e deixa um ponteiro pendente. Foi justificado por inspeção: `lse_remover_inicio` faz `if (lista->inicio == NULL) lista->fim = NULL;`.
 
 ## Memória
 **Ferramentas:** `gcc` com `-std=c11 -Wall -Wextra -Wpedantic -g`, `make` (Makefile principal e `Makefile.incremental` de cada missão) e AddressSanitizer/UBSan (`-fsanitize=address,undefined`) para diagnosticar acessos inválidos e vazamentos.
@@ -92,9 +122,8 @@ make -f missoes/M04/Makefile.incremental test_m04                   # M04
 make -f missoes/M05/Makefile.incremental test_m05                   # M05
 make -f missoes/M06/Makefile.incremental test_m06                   # M06
 make -f missoes/M07/Makefile.incremental test_m07                   # M07
+make -f missoes/M08/Makefile.incremental test_m08                   # M08
 ```
-
-**Atenção:** os enunciados das M05 a M07 mandam usar `make test_m05`, `make test_m07` e `make test_missoes`, mas o `Makefile` da raiz deste projeto não inclui os `Makefile.incremental`, então esses alvos devolvem `No rule to make target`. Por isso usamos sempre `make -f missoes/MXX/Makefile.incremental test_mXX`.
 
 **Verificação de memória (exemplo, M04):**
 
@@ -106,7 +135,10 @@ gcc -std=c11 -Wall -Wextra -Wpedantic -g -Iinclude -fsanitize=address,undefined 
 ## Problemas encontrados e corrigidos
 
 ### M01
-Nenhum problema registrado.
+**Erro 02 — `musica_criar` sem proteção de tamanho nem de `NULL`.**
+A versão do kit copiava `titulo` e `artista` com `strcpy`, sem limite: textos com mais de 79 caracteres estouravam os vetores `titulo[80]` e `artista[80]` (`heap-buffer-overflow` no AddressSanitizer). Também não tratava `titulo`/`artista` `NULL` (falha de segmentação) nem falha de `malloc`, e tinha linhas sem efeito (`(int)id;`) que geravam 4 warnings com `-Wextra`. O `test_musica` do kit só cobre o caso feliz e não detectava o problema. Detectado ao revisar o código na M08.
+
+**Correção:** função auxiliar `copiar_texto` com `strncpy` e terminador `'\0'` explícito (truncamento em 79 caracteres); `musica_criar` devolve `NULL` se `titulo` ou `artista` forem `NULL` ou se o `malloc` falhar; removidas as linhas sem efeito. Verificado com um teste de limites temporário (textos de 199 caracteres e argumentos `NULL`, ainda não versionado em `tests/`) e com o `test_musica` do kit.
 
 ### M02
 Nenhum problema registrado.
@@ -129,3 +161,6 @@ Nenhum problema registrado.
 
 ### M07
 Nenhum problema registrado.
+
+### M08
+Nenhum problema registrado no código.
