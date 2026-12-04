@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include <assert.h>
 
+
 /* Representacao interna: NAO mover para lse.h. */
 typedef struct elem {
     void *carga;
@@ -234,3 +235,5 @@ void lse_destruir(t_lse *l, void (*destruir)(void *)) {
 
     free(l);
 }
+
+
