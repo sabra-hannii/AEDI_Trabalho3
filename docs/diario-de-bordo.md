@@ -287,3 +287,48 @@
   M09: integrar a fila ao `t_player` (`player_enfileirar`, `player_proxima`, `player_proximo`) e rodar `test_m09`.
 
 ---
+## Missão M10 — 04/12
+
+- **Integrantes e papéis:**
+  - DAVI TELES DE MORAES — CODIFICAÇÃO
+  - SEBASTIAN LIMA GUEDES — REVISÃO
+
+- **Objetivo:**
+  Persistir a biblioteca em arquivo textual e reconstruí-la em outra execução, com `biblioteca_salvar` e `biblioteca_carregar` em `src/persistencia.c`, sem gravar ponteiros, nós ou imagens binárias de structs e sem alterar a interface da LSE nem do player. Fila, histórico e música atual **não** são persistidos.
+
+- **O que implementamos:**
+  1. `include/persistencia.h`: proteção de inclusão (`#ifndef PERSISTENCIA_H`), `#include "lse.h"` e as duas assinaturas, com o contrato documentado.
+  2. Funções de validação compartilhadas (`static`): `texto_valido` (1 a 79 bytes, sem `;`, CR, LF), `musica_valida` e `parse_int` (`strtol` com `errno`, consumo integral, sinal opcional e só dígitos decimais, faixa de `int`).
+  3. `biblioteca_salvar`: rejeita argumento `NULL` e caminho vazio; **valida todos os registros com um percurso (`lse_percorrer`) antes de abrir o arquivo**; só então abre com `"w"`, grava `id;titulo;artista;duracao\n` com `fprintf` por um segundo percurso e verifica cada escrita e o `fclose`. Retorna 1 só se tudo der certo.
+  4. `biblioteca_carregar`: abre com `"r"`, lê cada linha com `fgetc` (limite de 255 bytes, detecta NUL embutido e linha longa), aceita LF, CRLF e última linha sem quebra, separa exatamente 4 campos sem perder campos vazios, valida e só então chama `musica_criar` e `lse_inserir_fim`. Arquivo de zero bytes devolve lista vazia.
+  5. Limpeza em falha (função `falhar`): fecha o arquivo e destrói a lista parcial com `musica_destruir`; se `lse_inserir_fim` falhar, destrói antes a música ainda não inserida.
+  6. `tests/test_persistencia.c`: teste próprio, exigido pelo enunciado.
+  7. Para a regressão fechar, completamos o que faltava da M09 em `src/player.c` (`t_fila *fila`, `player_enfileirar`, `player_proxima`, `player_proximo`) e incluímos `src/fila.c` no `Makefile.incremental` da M07.
+
+- **Decisão técnica e justificativa:**
+  - **Formato textual `id;titulo;artista;duracao`, uma música por linha.** Gravar a struct com `fwrite` dependeria de *padding*, tamanho de `int` e *endianness*, e ficaria ilegível. O texto é portátil e fácil de validar. O custo é que título e artista não podem conter `;`, CR, LF ou NUL, e ficam limitados a 79 bytes, que é o limite de `t_musica`.
+  - **Validar antes de abrir o arquivo.** Se algum registro for inválido, `biblioteca_salvar` devolve 0 sem tocar no arquivo existente (abrir com `"w"` já apagaria o conteúdo). Assim, tudo que foi salvo pode ser lido de volta, e nenhum campo é truncado em silêncio.
+  - **Contexto privado temporário.** O callback de `lse_percorrer` recebe só a carga, então usamos uma `struct` `static` (com `FILE *` e indicadores de erro), reinicializada a cada chamada. A solução é sequencial, **não reentrante e não thread-safe**; a interface da LSE não mudou.
+  - **Propriedade da memória.** `biblioteca_carregar` devolve uma **nova** lista proprietária das músicas (o chamador libera com `lse_destruir(l, musica_destruir)`). `biblioteca_salvar` não modifica a lista nem as músicas.
+  - **Integração e propriedade.** A aplicação deve carregar a nova biblioteca **antes** de substituir a antiga (se falhar, biblioteca e player antigos são preservados); se der certo, destrói o player antigo antes de liberar as músicas antigas, porque ele só as referencia. Ao sair: salvar, destruir o player e só depois a biblioteca. Como o projeto ainda não tem menu (M11), essas regras estão documentadas nos contratos e na arquitetura.
+  - **Complexidade.** Salvar e carregar são O(n) para n músicas de tamanho limitado, com inserção no fim O(1) graças ao ponteiro `fim` da M08 (sem ele, carregar seria O(n²)), e memória auxiliar O(1) além da lista carregada (buffer de 256 bytes na pilha).
+  - **Limpeza em falha.** Toda saída de erro de `biblioteca_carregar` passa por `falhar`, que fecha o arquivo e destrói a lista parcial com `musica_destruir`; por isso um arquivo inválido na linha *k* não deixa as *k−1* músicas anteriores vazando.
+  - **Limites do formato.** Sem cabeçalho nem versão; sem escape de `;`; IDs não precisam ser únicos; linhas de até 255 bytes; erro de E/S durante a gravação pode deixar arquivo parcial (a substituição atômica com arquivo temporário e `rename` ficou como extensão opcional).
+
+- **Problema encontrado e solução:**
+  1. O `persistencia.h`/`persistencia.c` do repositório eram rascunhos que não compilavam: sem proteção de inclusão, `#include <lse.h>` (em vez de aspas), `biblioteca_salvar` com assinatura diferente do header (sem `const`), `malloc` sem `<stdlib.h>` e atribuição `*biblioteca = ...` em tipo opaco, que a própria `lse.h` não deixa. **Solução:** reescrevemos os dois arquivos a partir do contrato do enunciado.
+  2. Ao rodar `make test_missoes`, o `test_m09` não linkava (`undefined reference to player_proxima, player_proximo, player_enfileirar`): o `player.h` declarava as funções, mas `player.c` não as implementava. **Solução:** implementamos a fila no player (`player_proximo` consulta a frente, reproduz e só então retira, para a falha não perder a entrada).
+  3. Com o player usando a fila, o `test_m07` deixou de linkar (`undefined reference to fila_*`), pois o Makefile da M07 não listava `fila.c`. **Solução:** acrescentamos `src/fila.c` ao alvo.
+  4. Ao contrário das missões anteriores, `make test_m10` e `make test_missoes` funcionaram pelo `Makefile` da raiz, pois ele já inclui os `Makefile.incremental`.
+
+- **Evidências de testes:**
+  - **Antes:** `make test_m10` não compilava (rascunho de `persistencia`).
+  - **Depois:** `make test_m10` imprime `M10: testes passaram`; o teste próprio imprime `M10 (teste próprio): todos os testes passaram.`
+  - Testes do kit: lista vazia (salvar gera arquivo vazio e carregar devolve lista vazia), 3 músicas com duplicata (primeira linha `1;Aquarela;Toquinho;240`), recarga com ordem e campos preservados, CRLF/LF/sem quebra final, 9 arquivos inválidos (duração negativa, id não numérico, título vazio, campo extra, campo ausente, número fora da faixa, linha em branco, erro na 2ª linha, `1x`), linha com 300 bytes, NUL embutido, salvar com `;` no título (arquivo antigo preservado) e argumentos `NULL`/arquivo inexistente.
+  - **Teste próprio** (`tests/test_persistencia.c`): título e artista com 79 bytes (aceito, sem truncar) e 80 bytes (rejeitado); ids `-5`, `+7`, `INT_MIN`, `INT_MAX` e duração `INT_MAX`/`0`; `2147483648`, `-2147483649`, espaço no número, `+` sozinho, campo vazio; `\n` sozinho, `\r\r\n`, falha na 3ª de 4 linhas e linha truncada; salvar com duração negativa e com carga `NULL` (arquivo antigo preservado); caminho vazio e diretório inexistente; *round-trip* de 6 músicas (ids repetidos, extremos de `int`, acentos UTF-8) com cargas distintas e regravação da lista carregada.
+  - **Salvar e carregar:** o `test_m10` grava a biblioteca, destrói a lista e a reconstrói do arquivo, conferindo ordem e campos.
+  - **Regressão:** `make test_missoes` passa de M03 a M10 (`M09: testes aprovados.`, `M10: testes passaram`), e `make test` (musica, lse, pilha, fila) também.
+  - **Memória:** `test_m10` e `test_persistencia` executados com AddressSanitizer e UBSan, sem erros nem vazamentos. Os testes não injetam falhas de alocação nem de escrita tardia; a limpeza nesses casos foi verificada por inspeção do caminho de `falhar`.
+
+- **Próxima ação:**
+  M11 (07/12): integração e testes finais. Integração e testes finais; apresentação na M12 (09/12).
