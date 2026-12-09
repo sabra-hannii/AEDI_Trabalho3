@@ -332,3 +332,44 @@
 
 - **Próxima ação:**
   M11 (07/12): integração e testes finais. Integração e testes finais; apresentação na M12 (09/12).
+
+## Missão M11 — 07/12
+
+- **Integrantes e papéis:**
+  - SEBASTIAN LIMA GUEDES — CODIFICAÇÃO
+  - DAVI TELES DE MORAES — REVISÃO
+
+- **Objetivo:**
+  Integrar biblioteca, player e persistência em uma aplicação executável com menu textual, sem criar novos TADs e preservando as interfaces e os contratos das missões M01 a M10.
+
+- **O que implementamos:**
+  1. `include/miniplayer.h` e `src/miniplayer.c`: `t_sessao`, que agrupa a biblioteca (LSE de músicas) e o player, com `sessao_criar`, `sessao_destruir`, `sessao_cadastrar`, `sessao_listar`, `sessao_buscar_id`, `sessao_musica_na_posicao`, `sessao_salvar` e `sessao_carregar`.
+  2. Menu textual com cadastro, listagem e busca por ID; tocar, consultar a atual, enfileirar, ver e tocar a próxima, anterior e avançar; salvar e carregar a biblioteca.
+  3. Leitura de entrada: linha longa é descartada, inteiros são validados com `strtol`, CRLF é aceito, EOF encerra o programa normalmente e há aviso ao sair com cadastros não salvos.
+  4. Modo `--roteiro` em `src/main.c`, que repete na saída os comandos lidos de um arquivo e mostra o menu uma única vez.
+  5. `tests/test_app_m11.c`: teste próprio, com os alvos `test_app` e `test_app_san` no `Makefile`. O alvo da aplicação passou a ligar todos os módulos.
+
+- **Decisão técnica e justificativa:**
+  - **Sessão não é um novo TAD de dados.** Ela só agrupa biblioteca e player, para que a troca dos dois ao carregar um arquivo seja feita de uma vez e possa ser testada.
+  - **Propriedade da memória.** A biblioteca é dona das músicas e o player só as referencia, por isso `sessao_destruir` destrói o player antes da biblioteca.
+  - **Carregamento seguro.** `sessao_carregar` prepara a nova biblioteca e o novo player antes de substituir os antigos. Em qualquer falha, a sessão permanece intacta.
+  - **IDs duplicados.** O cadastro pelo menu rejeita ID repetido. Duplicatas vindas de arquivo são preservadas, como no formato M10, e a música é escolhida pela posição (`#`) na biblioteca.
+  - **Sem exclusão de músicas.** A exclusão é opcional na M11, e o player não tem operação para retirar referências da fila e do histórico. Excluir deixaria ponteiros pendentes.
+  - **Persistência.** Fila, histórico e música atual não são salvos; após carregar, o player começa vazio.
+
+- **Problema encontrado e solução:**
+  1. A biblioteca precisava ser listada e consultada por posição, mas o callback de `lse_percorrer` recebe só a carga. **Solução:** contextos `static` temporários, como em `persistencia.c`, sem mudar a interface da LSE (não reentrante).
+  2. IDs repetidos vindos de arquivo não permitem escolher uma música só pelo ID. **Solução:** selecionar e enfileirar pela posição na biblioteca.
+  3. Com a entrada redirecionada de um arquivo, os comandos digitados não aparecem na saída. **Solução:** modo `--roteiro`, que ecoa cada linha lida.
+
+- **Evidências de testes:**
+  - **Antes:** a aplicação ainda não tinha menu.
+  - **Depois:** `make test_m11` imprime `M11: integracao aprovada`; o teste próprio imprime `test_app_m11: OK`.
+  - Teste próprio: limites de 79 e 80 caracteres, duração negativa, ID duplicado, posições inválidas, carga inválida preservando a sessão, entradas inválidas no menu, linha longa, CRLF, EOF e modo roteiro.
+  - **Duas execuções:** a primeira cadastrou A, B e C e salvou; a segunda carregou as 3 músicas na mesma ordem, com o player vazio.
+  - **Arquivo inválido** (`1;A;B;xx`): carga recusada com a mensagem "Sessão preservada"; biblioteca, música atual e fila mantidas.
+  - **Regressão:** `make test_missoes` passa de M03 a M11, e `make test` também.
+  - **Memória:** `make test_m11_san` e `make test_app_san` (AddressSanitizer e UBSan) sem diagnósticos. Falhas de alocação não foram simuladas.
+
+- **Próxima ação:**
+  M12 (09/12): apresentação. Antes dela, incluir os arquivos de `docs/roteiro-m11` (sem eles, `make roteiro_m11` falha), retirar os binários de `build/` do Git, atualizar README, arquitetura, contratos e relatório de testes e ensaiar a demonstração.
