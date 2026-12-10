@@ -407,4 +407,3 @@
 
 - **Próxima ação:**
   M12 (09/12): apresentação. Roteiros de `docs/roteiro-m11/` incluídos (`make roteiro_m11` roda as 4 execuções), binários de `build/` retirados do Git (com `.gitignore`) e README, arquitetura, contratos e relatório de testes atualizados até a M11. Falta ensaiar a demonstração.
-# Diário de bordo as 4 execuções), binários de `build/` retirados do Git (com `.gitignore`) e README, arquitetura, contratos e relatório de testes atualizados até a M11. Falta ensaiar a demonstração.
