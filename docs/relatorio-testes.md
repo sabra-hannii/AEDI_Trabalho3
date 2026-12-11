@@ -1,6 +1,6 @@
 # Relatório de testes
 
-Todos os testes abaixo foram executados. O único que falhou (T16a) foi corrigido e passou no reteste (T16b). Os comandos usados estão na seção **Memória**.
+Todos os testes abaixo foram executados. O único que falhou (T16a) foi corrigido e passou no reteste (T16b). Houve também falhas de compilação e de ligação nas missões M09 e M10, descritas em **Problemas encontrados e corrigidos**. Os comandos usados estão na seção **Memória**; a evidência final da M11 está em **Evidências M11**.
 
 | ID | Missão | Função/contrato | Entrada/cenário | Resultado esperado | Resultado obtido | Status |
 |---|---|---|---|---|---|---|
@@ -69,6 +69,34 @@ Todos os testes abaixo foram executados. O único que falhou (T16a) foi corrigid
 | T79 | M08 | `lse_inserir_fim`, `lse_remover` | lista [a, b]: remover a cauda (b) e inserir c no fim | c passa a ser o último; encadeamento íntegro (o `fim` voltou ao nó anterior) | conforme | OK |
 | T80 | M08 | `lse_inserir_ordenado`, `lse_inserir_fim`, `lse_remover_inicio` | inserir d e e (empate) no final de forma ordenada e depois b no fim | tamanho 5; esvaziar pelo início devolve a, c, d, e, b | conforme | OK |
 | T81 | M08 | `lse_remover_inicio`, `lse_inserir_ordenado`, `lse_remover`, `lse_inserir_fim` | esvaziar a lista, inserir ordenado, remover o único elemento e inserir no fim | tamanho 0 após esvaziar; reutilização correta a cada passagem pela lista vazia | conforme | OK |
+| T90 | M09 | `player_proxima`, `player_proximo` | player recém-criado, fila vazia | `player_proxima` devolve `NULL`; `player_proximo` retorna 0 | conforme | OK |
+| T91 | M09 | `player_enfileirar`, `player_proxima` | reproduzir A; enfileirar B e C | atual A; próxima B; consultar duas vezes não retira | conforme | OK |
+| T92 | M09 | `player_proximo` | com fila B, C e atual A | toca B; próxima passa a ser C; o histórico guarda A | conforme | OK |
+| T93 | M09 | `player_proximo`, `player_anterior`, `player_avancar` | A; fila B, C; próximo, anterior, avançar, anterior, próximo | B, A (próxima continua C), B, A, C; depois avançar e próximo retornam 0 | conforme | OK |
+| T94 | M09 | `player_enfileirar`, `player_proxima`, `player_proximo` | player `NULL`; música `NULL` | 0 / `NULL` / 0, sem acesso inválido | conforme | OK |
+| T95 | M09 | `player_enfileirar`, `player_proximo` | mesma música A duas vezes na fila, sem música atual | cada `player_proximo` consome uma entrada; fila vazia no fim; `player_anterior` retorna 0 | conforme | OK |
+| T96 | M09 | `player_reproduzir`, `player_proxima` | tocar B diretamente enquanto B está na frente da fila | a fila não é consumida (próxima continua B) | conforme | OK |
+| T97 | M09 | `player_destruir` | dois players p e q com filas; destruir p | fila e atual de q intactas | conforme | OK |
+| T98 | M09 | `player_destruir` | destruir após usar a fila | músicas a, b, c continuam com os `id` originais | conforme | OK |
+| T100 | M10 | `biblioteca_salvar`, `biblioteca_carregar` | biblioteca vazia | arquivo vazio; carregar devolve lista vazia (não `NULL`) | conforme | OK |
+| T101 | M10 | `biblioteca_salvar` | 3 músicas, uma com ID repetido | uma linha por música, na ordem; primeira linha `1;Aquarela;Toquinho;240` | conforme | OK |
+| T102 | M10 | `biblioteca_salvar`, `biblioteca_carregar` | salvar, destruir a lista e recarregar | mesma ordem, mesmos campos, duplicatas preservadas | conforme | OK |
+| T103 | M10 | `biblioteca_carregar` | arquivo com CRLF, com LF e sem quebra final | aceitos, resultado idêntico | conforme | OK |
+| T104 | M10 | `biblioteca_carregar` | 9 arquivos inválidos (duração negativa, id não numérico, título vazio, campo extra, campo ausente, número fora da faixa, linha em branco, erro na 2ª linha, `1x`) | `NULL` em todos, sem vazamento | conforme | OK |
+| T105 | M10 | `biblioteca_carregar` | linha de 300 bytes; NUL embutido | `NULL` | conforme | OK |
+| T106 | M10 | `biblioteca_salvar` | título com `;`; duração negativa; carga `NULL` | retorna 0; arquivo antigo preservado | conforme | OK |
+| T107 | M10 | `biblioteca_salvar`, `biblioteca_carregar` | argumentos `NULL`; caminho vazio; arquivo inexistente; diretório inexistente | 0 / `NULL`, sem falha | conforme | OK |
+| T108 | M10 | `biblioteca_carregar` (teste próprio) | título e artista com 79 e 80 bytes; ids `-5`, `+7`, `INT_MIN`, `INT_MAX`; duração `0` e `INT_MAX`; `2147483648`, espaço no número, `+` sozinho, campo vazio | 79 aceito e 80 recusado; extremos aceitos; demais recusados | conforme | OK |
+| T109 | M10 | `biblioteca_salvar`, `biblioteca_carregar` (teste próprio) | 6 músicas com ids repetidos, extremos de `int` e acentos UTF-8; regravar a lista carregada | arquivo idêntico após o ciclo | conforme (`M10 (teste próprio): todos os testes passaram.`) | OK |
+| T110 | M11 | `test_m11` (kit) | A, B, C: reproduzir A, enfileirar B e C, próximo, anterior, avançar, anterior, próximo; avançar falha; salvar; destruir tudo; carregar; conferir; novo player | fluxo completo sem falha; campos e ordem iguais; player novo vazio | conforme (`M11: integracao aprovada`) | OK |
+| T111 | M11 | `sessao_cadastrar` (teste próprio) | título com 79 e 80 caracteres, duração negativa, ID duplicado | 79 aceito; 80, negativa e duplicado recusados | conforme | OK |
+| T112 | M11 | `sessao_carregar` (teste próprio) | arquivo inválido e arquivo inexistente com sessão em uso | retorna 0; biblioteca, música atual e fila mantidas | conforme | OK |
+| T113 | M11 | `sessao_carregar`, `sessao_musica_na_posicao` (teste próprio) | arquivo com IDs repetidos | duplicatas preservadas; música escolhida pela posição | conforme | OK |
+| T114 | M11 | menu (teste próprio) | texto no lugar de número, opção desconhecida, posição inválida, linha longa, CRLF, EOF | mensagem de erro e o programa continua; EOF encerra normalmente | conforme | OK |
+| T115 | M11 | menu (teste próprio) | cenário integrado pelo menu; salvar; segunda execução carrega | biblioteca recuperada; player vazio | conforme | OK |
+| T116 | M11 | `--roteiro` (teste próprio) | comandos lidos de arquivo | cada linha repetida na saída; menu mostrado uma vez | conforme (`test_app_m11: OK`) | OK |
+| T117 | M11 | dois processos (manual) | processo 1 cadastra A, B, C, executa o cenário e salva; processo 2 carrega | 3 músicas na mesma ordem; "Nenhuma música em reprodução" | conforme | OK |
+| T118 | M11 | carregar pelo menu (manual) | arquivo `1;A;B;xx` e arquivo inexistente, com 3 músicas na sessão | "Sessão preservada"; listagem continua com A, B, C | conforme | OK |
 
 ## Casos-limite
 - **Estrutura vazia:** coberta em T03 a T06 (`lse_criar`, `lse_tamanho`, `lse_primeiro`, `lse_destruir`), T12 (`lse_percorrer`), T24 (`lse_remover`), T25 (`lse_remover_inicio`), T30 (`lse_inserir_ordenado`), T40 (pilha vazia), T47 (`pilha_destruir` em pilha vazia), T50 (player sem música) e T70 (fila vazia). Uma lista esvaziada por remoções volta a se comportar como lista nova (T25, T27, T36, T81).
@@ -92,7 +120,10 @@ Todos os testes abaixo foram executados. O único que falhou (T16a) foi corrigid
   - `lse_inserir_fim` aloca o nó antes de tocar no `fim`, então a lista fica intacta se a alocação falhar.
 - **Estados do ponteiro `fim` (M08):** o `fim` é privado e só é observável pelo comportamento de `lse_inserir_fim`. T79 a T81 cobrem remover a cauda e inserir no fim, inserir ordenado no final (com empate) e esvaziar e reutilizar a lista.
 - **Limitação conhecida (carga `NULL`):** `lse_primeiro` devolve `NULL` tanto para lista vazia quanto para um primeiro nó com carga `NULL` (ver "Carga `NULL`" nos contratos). Por isso os testes de `lse_buscar` e `lse_remover` não usam carga `NULL`, e só `lse_tamanho` diferencia os dois casos. Pela mesma razão, a pilha e a fila não aceitam `NULL` como carga útil (ambíguo com estrutura vazia), e o player não armazena `NULL` nas pilhas.
-- **Referências pendentes (M07):** o player guarda referências emprestadas. Se a biblioteca excluir uma música ainda referenciada, a referência fica pendente. Não há teste nem proteção nesta missão; a exclusão segura fica para uma missão posterior.
+- **Referências pendentes (M07 a M11):** o player guarda referências emprestadas (atual, histórico, avanço e fila). Como o player não tem operação para retirar referências, a aplicação final **não oferece exclusão de músicas**, e a biblioteca só é liberada depois do player. Não há teste de exclusão porque a operação não existe.
+- **Fila (M09):** fila vazia (T90), mesma música duas vezes (T95), tocar direto sem consumir a fila (T96), player e música `NULL` (T94) e filas independentes (T97).
+- **Persistência (M10):** biblioteca vazia (T100), duplicatas (T101), CRLF/LF/sem quebra final (T103), nove tipos de arquivo inválido (T104), linha longa e NUL (T105), limites de 79 e 80 bytes e extremos de `int` (T108), arquivo antigo preservado quando o salvamento falha (T106).
+- **Aplicação (M11):** cadastro nos limites e ID duplicado (T111), arquivo inválido ou inexistente (T112, T118), IDs duplicados vindos de arquivo (T113), entradas inválidas, linha longa e EOF (T114).
 
 ## Otimização do ponteiro `fim` (M08)
 O teste `test_m08` foi executado **antes** (só com a fila, `lse_inserir_fim` ainda percorrendo a lista) e **depois** da otimização.
@@ -123,6 +154,18 @@ make -f missoes/M05/Makefile.incremental test_m05                   # M05
 make -f missoes/M06/Makefile.incremental test_m06                   # M06
 make -f missoes/M07/Makefile.incremental test_m07                   # M07
 make -f missoes/M08/Makefile.incremental test_m08                   # M08
+make -f missoes/M09/Makefile.incremental test_m09                   # M09
+make test_m10                                                       # M10
+make test_m11                                                       # M11 (integração)
+make test                                                           # musica, lse, pilha, fila e test_app
+make test_missoes                                                   # regressão M03 a M11
+```
+
+**Sanitizadores da M11:**
+
+```sh
+make test_m11_san      # integração (kit) com ASan + UBSan
+make test_app_san      # teste próprio da aplicação com ASan + UBSan
 ```
 
 **Verificação de memória (exemplo, M04):**
@@ -164,3 +207,42 @@ Nenhum problema registrado.
 
 ### M08
 Nenhum problema registrado no código.
+
+### M09
+**Erro 03 — funções declaradas mas não implementadas.**
+`make test_missoes` não ligava o `test_m09` (`undefined reference to player_proxima, player_proximo, player_enfileirar`): o `player.h` declarava as funções, mas `player.c` não as implementava.
+
+**Correção:** a fila foi integrada ao player. `player_proximo` consulta a frente, reproduz e só então retira, para uma falha não perder a entrada.
+
+**Erro 04 — `test_m07` deixou de ligar.**
+Com o player usando a fila, o `Makefile.incremental` da M07 não listava `src/fila.c` (`undefined reference to fila_*`).
+
+**Correção:** `src/fila.c` foi acrescentado ao alvo da M07.
+
+### M10
+**Erro 05 — rascunho de persistência não compilava.**
+`persistencia.h` e `persistencia.c` do repositório não tinham proteção de inclusão, usavam `#include <lse.h>` em vez de aspas, declaravam `biblioteca_salvar` com assinatura diferente do header, usavam `malloc` sem `<stdlib.h>` e atribuíam a um tipo opaco.
+
+**Correção:** os dois arquivos foram reescritos a partir do contrato do enunciado. Depois disso `make test_m10` e `make test_missoes` passaram.
+
+### M11
+Nenhum defeito de código nos testes finais. Três decisões de projeto resolveram dificuldades da integração:
+1. O callback de `lse_percorrer` recebe só a carga, mas a aplicação precisava listar e consultar por posição. **Solução:** contextos `static` temporários, sem mudar a interface da LSE (não reentrante).
+2. IDs repetidos vindos de arquivo não permitem escolher uma música só pelo ID. **Solução:** selecionar e enfileirar pela posição na biblioteca.
+3. Com a entrada redirecionada de um arquivo, os comandos não aparecem na saída. **Solução:** modo `--roteiro`, que repete cada linha lida.
+
+## Evidências M11
+Ambiente: Linux, `gcc 13.3.0`, `-std=c11 -Wall -Wextra -Wpedantic -g`, sem warnings.
+
+| Caso/comando | Esperado | Obtido | Status |
+|---|---|---|---|
+| `make` | compila sem warnings | conforme | OK |
+| `make test` | aprovação | `test_musica`, `test_lse`, `test_pilha`, `test_fila` e `test_app_m11` OK | OK |
+| `make test_missoes` | aprovação | M03 a M11 aprovados | OK |
+| `make test_m11` | aprovação | `M11: integracao aprovada` | OK |
+| `make test_m11_san` | sem diagnósticos | sem erros nem vazamentos | OK |
+| `make test_app_san` | sem diagnósticos | sem erros nem vazamentos | OK |
+| testes M03 a M10 e `test_persistencia` com ASan e UBSan | sem diagnósticos | sem erros nem vazamentos | OK |
+| duas execuções (dois processos) | biblioteca recuperada | A, B, C na mesma ordem; player vazio (T117) | OK |
+| arquivo inválido ou inexistente | sessão preservada | mensagem "Sessão preservada"; biblioteca intacta (T118) | OK |
+| teste próprio | limites, duplicatas, carga inválida, menu | T111 a T116 | OK |eito.

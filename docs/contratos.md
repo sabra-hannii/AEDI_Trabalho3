@@ -198,9 +198,9 @@ A pilha é implementada por **composição** com a LSE: `struct pilha { t_lse *l
 
 ## TAD `t_player` — M07
 
-O controlador de navegação é implementado por **composição de duas pilhas** independentes. A representação é privada em `player.c`:
-`struct player { t_musica *atual; t_pilha *historico; t_pilha *avanco; };`
-Usa apenas a interface pública de `pilha.h`. As músicas são **referências emprestadas**: o player nunca as aloca nem as libera, e a biblioteca (ou o chamador, nos testes) é a proprietária.
+O controlador de navegação é implementado por **composição de duas pilhas** independentes e, a partir da M09, de uma **fila de reprodução**. A representação é privada em `player.c`:
+`struct player { t_musica *atual; t_pilha *historico; t_pilha *avanco; t_fila *fila; };`
+Usa apenas as interfaces públicas de `pilha.h` e `fila.h`. As músicas são **referências emprestadas**: o player nunca as aloca nem as libera, e a biblioteca (ou o chamador, nos testes) é a proprietária.
 
 ## Invariantes do player
 - `atual == NULL` somente antes da primeira reprodução; nesse estado as duas pilhas estão vazias.
@@ -208,13 +208,15 @@ Usa apenas a interface pública de `pilha.h`. As músicas são **referências em
 - O topo de `historico` é a música tocada imediatamente antes da atual; o topo de `avanco` é a próxima, depois de voltar.
 - A mesma música pode aparecer em posições diferentes do histórico (por exemplo, A, B, A), mas selecionar a mesma referência que já é a atual não altera nada.
 - Uma nova reprodução esvazia o `avanco` (ramificação do histórico).
+- (M09) A `fila` nunca armazena `NULL`. Ela é independente da navegação: enfileirar não altera `atual`, `historico` nem `avanco`, e tocar uma música diretamente não consome a fila.
+- (M09) A mesma referência pode aparecer mais de uma vez na fila.
 
 ### `player_criar` — M07
 - **Assinatura:** `t_player *player_criar(void);`
 - **Pré-condições:** nenhuma.
 - **Pós-condições:** sem música atual e com histórico e avanço vazios.
-- **Retorno:** ponteiro para o controlador; `NULL` em falha. Em falha parcial libera o que já alocou (se `avanco` falhar, destrói `historico` e libera o controlador).
-- **Memória:** aloca o `t_player` e duas pilhas. O chamador libera com `player_destruir`.
+- **Retorno:** ponteiro para o controlador; `NULL` em falha. Em falha parcial libera o que já alocou (se `avanco` falhar, destrói `historico` e libera o controlador; se a `fila` falhar, destrói também `avanco`).
+- **Memória:** aloca o `t_player`, duas pilhas e a fila. O chamador libera com `player_destruir`.
 - **Invariantes:** estabelece o estado inicial.
 - **Testes:** M07 (`navegacao`, `independentes`, `invalidos`).
 
@@ -260,13 +262,40 @@ Usa apenas a interface pública de `pilha.h`. As músicas são **referências em
 ### `player_destruir` — M07
 - **Assinatura:** `void player_destruir(t_player *p);`
 - **Pré-condições:** `p` pode ser `NULL` (nada acontece) e não pode ser usado depois da chamada.
-- **Pós-condições:** as duas pilhas e o controlador são liberados. As músicas (a atual e as das pilhas) **nunca** são liberadas, e pilhas de outros controladores não são afetadas.
-- **Retorno:** `void`. Usa `pilha_destruir(..., NULL)`. Custo O(n), com n o total de referências nas duas pilhas.
-- **Memória:** libera pilhas e controlador; não libera músicas.
+- **Pós-condições:** as duas pilhas, a fila e o controlador são liberados. As músicas (a atual, as das pilhas e as da fila) **nunca** são liberadas, e estruturas de outros controladores não são afetadas.
+- **Retorno:** `void`. Usa `pilha_destruir(..., NULL)` e `fila_destruir(..., NULL)`. Custo O(n), com n o total de referências nas pilhas e na fila.
+- **Memória:** libera pilhas, fila e controlador; não libera músicas.
 - **Invariantes:** o controlador deixa de existir.
-- **Testes:** M07 (`navegacao`, com verificação de que as músicas continuam intactas; `independentes`; `invalidos`).
+- **Testes:** M07 (`navegacao`, com verificação de que as músicas continuam intactas; `independentes`; `invalidos`); M09 (`integracao`, `limites`).
 
-**Referências pendentes:** se a biblioteca excluir uma música enquanto ela ainda estiver referenciada por `atual`, `historico` ou `avanco`, a referência fica pendente. Nesta missão não há proteção contra isso; a exclusão segura fica para uma missão posterior.
+### `player_enfileirar` — M09
+- **Assinatura:** `int player_enfileirar(t_player *p, t_musica *m);`
+- **Pré-condições:** `p != NULL` e `m != NULL` (violação vira retorno 0). `m` deve ser uma referência válida da biblioteca e permanecer válida enquanto estiver na fila.
+- **Pós-condições:** em sucesso, `m` é a última da fila. Música atual, histórico e avanço não mudam. Em falha, nada muda.
+- **Retorno:** `1` sucesso; `0` se `p` ou `m` forem `NULL` ou se faltar memória. Custo O(1).
+- **Memória:** aloca um nó na fila; não copia nem libera a música.
+- **Invariantes:** preserva todas. A mesma música pode ser enfileirada várias vezes.
+- **Testes:** M09 (`integracao`, `limites`); M11 (`test_m11`).
+
+### `player_proxima` — M09
+- **Assinatura:** `t_musica *player_proxima(const t_player *p);`
+- **Pré-condições:** nenhuma.
+- **Pós-condições:** apenas consulta; o player fica inalterado.
+- **Retorno:** a música na frente da fila; `NULL` se a fila estiver vazia ou `p == NULL`. Custo O(1).
+- **Memória:** nenhuma; a posse não muda.
+- **Invariantes:** apenas lê.
+- **Testes:** M09 (`integracao`, `limites`); M11 (`test_m11`).
+
+### `player_proximo` — M09
+- **Assinatura:** `int player_proximo(t_player *p);`
+- **Pré-condições:** nenhuma (`NULL` vira falha).
+- **Pós-condições:** consulta a frente da fila, reproduz essa música com `player_reproduzir` (a atual vai para o histórico e o avanço é esvaziado) e **só então** retira a entrada da fila. Se a reprodução falhar, a fila e o restante do estado ficam intactos. Se a frente já é a música atual, a reprodução não altera nada, mas a entrada é consumida.
+- **Retorno:** `1` se tocou a próxima; `0` se `p == NULL`, a fila estiver vazia ou faltar memória. Custo O(1) quando o avanço está vazio.
+- **Memória:** aloca um nó no histórico (quando há música atual) e libera o nó da fila; músicas intactas.
+- **Invariantes:** preserva todas.
+- **Testes:** M09 (`integracao`, `limites`); M11 (`test_m11`).
+
+**Referências pendentes:** se uma música fosse excluída da biblioteca enquanto ainda estivesse em `atual`, `historico`, `avanco` ou `fila`, a referência ficaria pendente. O player não tem operação para retirar referências, por isso a aplicação final (M11) **não oferece exclusão** e a biblioteca só é liberada depois do player.
 
 ---
 
@@ -323,3 +352,96 @@ A fila é implementada por **composição** com a LSE: `struct fila { t_lse *lis
 - **Memória:** libera nós, lista e fila sempre; libera cargas só via callback.
 - **Invariantes:** a fila deixa de existir.
 - **Testes:** `tests/test_fila.c`; M08 (`fifo`, com `NULL`; `propriedade`, com callback).
+
+---
+
+## Persistência da biblioteca — M10
+
+Módulo `persistencia` (`persistencia.h`/`persistencia.c`). Usa só a interface pública da LSE e de `t_musica`.
+
+**Formato:** texto, uma música por linha, na ordem da lista, com quatro campos separados por `;`: `id;titulo;artista;duracao`.
+- `titulo` e `artista`: 1 a 79 bytes, sem `;`, CR, LF ou NUL.
+- `id` e `duracao`: inteiros decimais na faixa de `int` (com sinal opcional); `duracao >= 0`.
+- IDs **podem se repetir**, e a ordem e as duplicatas são preservadas.
+- Arquivo de zero bytes representa biblioteca vazia. Linhas de até 255 bytes; CRLF, LF e falta de quebra final são aceitos.
+- Sem cabeçalho, sem versão e sem escape de `;`.
+
+### `biblioteca_salvar` — M10
+- **Assinatura:** `int biblioteca_salvar(const t_lse *biblioteca, const char *caminho);`
+- **Pré-condições:** `biblioteca` e `caminho` não nulos, caminho não vazio; todas as cargas são `t_musica` válidas.
+- **Pós-condições:** o arquivo contém uma linha por música, na ordem da lista. A lista e as músicas não são modificadas. **Todos os registros são validados antes de abrir o arquivo**, então um registro inválido não altera o arquivo existente.
+- **Retorno:** `1` se todas as escritas e o `fclose` tiverem sucesso; `0` em argumento `NULL`, caminho vazio, registro inválido ou erro de E/S.
+- **Memória:** não aloca estruturas que sobrevivam à chamada; só abre e fecha o arquivo.
+- **Invariantes:** a biblioteca fica intacta. Limitação: um erro de E/S no meio da gravação pode deixar o arquivo parcial (gravar em arquivo temporário e renomear não foi implementado).
+- **Testes:** M10 (`test_m10`) e `tests/test_persistencia.c`.
+
+### `biblioteca_carregar` — M10
+- **Assinatura:** `t_lse *biblioteca_carregar(const char *caminho);`
+- **Pré-condições:** nenhuma (`NULL` e caminho inexistente viram falha).
+- **Pós-condições:** devolve uma lista nova com as músicas na ordem do arquivo, duplicatas incluídas. Em qualquer erro nada vaza: lista parcial e arquivo são liberados.
+- **Retorno:** a lista (vazia, se o arquivo tem zero bytes) ou `NULL` em falha. Falham: arquivo inexistente ou ilegível, linha em branco, campo ausente ou extra, texto vazio ou com mais de 79 bytes, número inválido ou fora da faixa de `int`, duração negativa, linha com mais de 255 bytes, NUL embutido e erro de leitura.
+- **Memória:** aloca a lista e cada `t_musica`. O chamador é dono do resultado e libera com `lse_destruir(lista, musica_destruir)`.
+- **Invariantes:** a lista devolvida respeita as invariantes da LSE.
+- **Testes:** M10 (`test_m10`) e `tests/test_persistencia.c`; M11 (`test_m11`).
+
+---
+
+## Sessão e aplicação — M11
+
+`t_sessao` (em `miniplayer.h`/`miniplayer.c`) é opaca e **não é um TAD novo de dados**: agrupa a biblioteca (`t_lse` de `t_musica *`) e um `t_player`. A sessão é dona da biblioteca, das músicas e do player. O player só empresta referências.
+
+## Invariantes da sessão
+- A biblioteca é dona das músicas; o player nunca as libera.
+- O player é sempre destruído **antes** da biblioteca.
+- Cadastros pelo menu nunca criam ID repetido; duplicatas só vêm de arquivo carregado.
+- `sessao_carregar` ou troca tudo ou não muda nada.
+- Fila, histórico e música atual não são persistidos: após carregar, o player é novo e vazio.
+
+### `sessao_criar` / `sessao_destruir` — M11
+- **Assinaturas:** `t_sessao *sessao_criar(void);` e `void sessao_destruir(t_sessao *s);`
+- **Pós-condições:** `sessao_criar` devolve sessão com biblioteca e player vazios (`NULL` em falha, liberando o que já alocou). `sessao_destruir` destrói o player, depois a biblioteca com `musica_destruir`, depois a sessão. Aceita `NULL`.
+- **Memória:** o chamador libera com `sessao_destruir`.
+- **Testes:** M11 (`test_app_m11`, sanitizadores).
+
+### `sessao_cadastrar` — M11
+- **Assinatura:** `t_sessao_status sessao_cadastrar(t_sessao *s, int id, const char *titulo, const char *artista, int duracao);`
+- **Pré-condições:** `titulo` e `artista` com 1 a 79 bytes, sem `;`, CR ou LF; `duracao >= 0`; `id` ainda não usado na biblioteca.
+- **Pós-condições:** em sucesso, a música é criada e inserida no **fim** da biblioteca, e a sessão passa a ter alterações não salvas. Em erro, nada muda.
+- **Retorno:** `SESSAO_OK`, `SESSAO_ERRO_ARGUMENTO` (texto ou duração inválidos), `SESSAO_ERRO_ID_DUPLICADO` ou `SESSAO_ERRO_MEMORIA`.
+- **Memória:** aloca a música, que passa a pertencer à biblioteca.
+- **Testes:** M11 (`test_app_m11`: limites de 79 e 80 caracteres, duração negativa, ID duplicado).
+
+### Consultas — M11
+| Função | Retorno | Observações |
+|---|---|---|
+| `sessao_total(s)` | número de músicas | 0 se `s == NULL` |
+| `sessao_musica_na_posicao(s, pos)` | música na posição `pos` (a partir de 1) ou `NULL` | a posição é a chave que distingue IDs duplicados |
+| `sessao_listar(s, out)` | linhas impressas | mostra posição, id, título, artista e duração |
+| `sessao_buscar_id(s, id, out)` | quantas músicas têm esse id | imprime todas as ocorrências, com as posições |
+| `sessao_alterada(s)` | 1 se há cadastros não salvos | volta a 0 ao salvar ou carregar |
+| `sessao_player(s)` | player da sessão | referência emprestada; **deixa de valer depois de um `sessao_carregar` bem-sucedido**, pois o player é trocado |
+
+Nenhuma delas altera a biblioteca. Testes: M11 (`test_app_m11`).
+
+### `sessao_salvar` — M11
+- **Assinatura:** `int sessao_salvar(t_sessao *s, const char *caminho);`
+- **Pós-condições:** grava a biblioteca com `biblioteca_salvar`. Fila e histórico não são gravados. Em sucesso, a sessão deixa de ter alterações não salvas.
+- **Retorno:** `1` sucesso; `0` em erro (a sessão fica intacta).
+- **Testes:** M11 (`test_m11`, `test_app_m11`).
+
+### `sessao_carregar` — M11
+- **Assinatura:** `int sessao_carregar(t_sessao *s, const char *caminho);`
+- **Pré-condições:** `s != NULL`.
+- **Pós-condições:** primeiro prepara **tudo o que é novo**: a biblioteca (`biblioteca_carregar`) e um player vazio. Só depois destrói o player antigo e, em seguida, a biblioteca antiga, e instala os novos. Em qualquer falha a sessão permanece **exatamente como estava**, incluindo biblioteca, música atual e fila.
+- **Retorno:** `1` sucesso; `0` em arquivo ausente ou inválido, falta de memória ou `s == NULL`.
+- **Memória:** libera as músicas antigas; as novas pertencem à nova biblioteca. Referências antigas do player deixam de existir junto com ele.
+- **Invariantes:** player destruído antes da biblioteca.
+- **Testes:** M11 (`test_m11`, `test_app_m11`: arquivo inválido preserva a sessão, IDs duplicados vindos de arquivo).
+
+### Menu (`miniplayer_executar`, `miniplayer_executar_ex`) — M11
+- Lê comandos de um `FILE *` e termina na opção 0 ou em EOF. Retorna `0` em sucesso e `1` se não conseguir criar a sessão.
+- Entradas inválidas (texto no lugar de número, opção desconhecida, posição inexistente, linha longa) geram mensagem e **não encerram o programa**. CRLF é aceito.
+- Ao sair com cadastros não salvos, avisa.
+- Com `modo_roteiro != 0` (opção `--roteiro` do programa), repete cada linha lida e mostra o menu uma única vez, para demonstrações por arquivo de comandos.
+- Seleciona e enfileira músicas pela **posição** na biblioteca. Não oferece exclusão.
+- **Testes:** M11 (`test_app_m11`).

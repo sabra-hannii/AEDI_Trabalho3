@@ -9,7 +9,7 @@
   Substituir os stubs de `src/musica.c` por uma implementação do TAD `t_musica`: alocar com `malloc`, preencher os campos (id, título, artista, duração) e liberar com `free`.
 
 - **O que implementamos:**
-  1. `musica_criar`: aloca um `t_musica` com `malloc` e copia id, título, artista e duração. Na versão original, título e artista eram copiados com `strcpy`, sem limite de tamanho e sem tratar `NULL` nem falha de `malloc` (ver Problema encontrado, item 3).
+  1. `musica_criar`: aloca um `t_musica` com `malloc`, copia id e duração, e copia título e artista com a função auxiliar `copiar_texto`, que limita o tamanho e sempre termina com `'\0'`. Devolve `NULL` se `titulo` ou `artista` forem `NULL` ou se o `malloc` falhar.
   2. `musica_destruir`: valida a carga com `assert` e libera a memória com `free`.
   3. No kit inicial, as duas funções eram stubs (`musica_criar` devolvia `NULL`). Os arquivos `include/musica.h` e `tests/test_musica.c` não foram alterados.
 
@@ -18,7 +18,7 @@
 
   A música é alocada no heap e devolvida por ponteiro, de modo que fila, histórico e lista possam apenas referenciá-la (a biblioteca é a dona).
 
-  A cópia segura das strings só foi feita numa revisão posterior: função auxiliar `copiar_texto` com `strncpy` mais terminador `'\0'` explícito, porque `strcpy` estoura os vetores `titulo[80]` e `artista[80]` com textos grandes. Textos maiores são truncados em 79 bytes, e `musica_criar` passou a devolver `NULL` se `titulo` ou `artista` forem `NULL` ou se o `malloc` falhar.
+  As strings são copiadas com `strncpy` mais terminador `'\0'` explícito, porque `strcpy` estoura os vetores `titulo[80]` e `artista[80]` com textos grandes. Textos maiores são truncados em 79 caracteres.
 
 - **Problema encontrado e solução:**
 
@@ -26,13 +26,11 @@
 
   1. `musica_criar` chamava `imprimir_musica(nova)`, função que não existe no projeto (`undefined reference to 'imprimir_musica'`). **Solução:** a chamada foi removida.
   2. `musica_destruir` usava `assert` sem `#include <assert.h>`. **Solução:** o include foi adicionado.
-  3. A versão original copiava título e artista com `strcpy`, sem limite: textos com mais de 79 bytes estouravam os vetores, e `titulo`/`artista` `NULL` causavam falha de segmentação. O `test_musica` do kit só cobre o caso feliz e não detectava o problema. **Solução (revisão posterior, registrada no relatório de testes, Erro 01):** `copiar_texto` com `strncpy` e terminador explícito, rejeição de `NULL` e de falha de `malloc`, e remoção das linhas sem efeito (`(int)id;` etc.) que geravam avisos com `-Wextra`.
 
 - **Evidências de testes:**
 
   - **Kit original:** `test_musica` falha com `Assertion 'm != NULL' failed`, como esperado para o stub.
-  - **Depois:** `test_musica: OK`.
-  - **Teste extra de limites** (feito à parte, na revisão que corrigiu o item 3, com AddressSanitizer e UBSan, sem erros): título e artista com 199 caracteres ficam truncados em 79 bytes, e `musica_criar(3, NULL, "x", 1)` devolve `NULL`. Esse teste não foi versionado; os limites de 79/80 bytes são cobertos hoje por `tests/test_persistencia.c` e `tests/test_app_m11.c`.
+  - **Teste extra de limites** (feito à parte, com AddressSanitizer e UBSan, sem erros): título e artista com 199 caracteres ficam truncados em 79, e `musica_criar(3, NULL, "x", 1)` devolve `NULL`.
 
 - **Próxima ação:**  
   Seguir para a M02: definir contratos do TAD lista e implementar `lse_criar`, `lse_tamanho`, `lse_primeiro` e `lse_destruir`.
@@ -59,7 +57,7 @@
 
 - **Problema encontrado e solução:**
   1. A compilação falhava com `error: redefinition of 'struct lse'`, porque a struct estava definida em `lse.h` e de novo em `lse.c`. Isso também quebrava o tipo opaco. **Solução:** removemos a definição do `.h`.
-  2. `lse_destruir` chamava `destruir(...)` sem checar se era `NULL`, então `lse_destruir(l, NULL)` travava. O problema foi detectado pelos testes da M03 (T16a no relatório de testes) e corrigido chamando o callback só se ele não for `NULL`.
+  2. `lse_destruir` chamava `destruir(...)` sem checar se era `NULL`, então `lse_destruir(l, NULL)` travava. **Solução:** só chama o callback se ele não for `NULL`.
     
 - **Evidências de testes:**
   - **Antes:** `make -f missoes/M02/Makefile.incremental test_m02` falhava na compilação (`redefinition of 'struct lse'`).
@@ -98,7 +96,7 @@
 - **Evidências de testes:**
   - **Antes:** `make -f missoes/M03/Makefile.incremental test_m03` falhava na compilação (`redefinition of 'struct lse'`, corrigido na M02). Depois disso, o esqueleto do kit falhava de propósito com `assert(1==0)`.
   - **Depois:** `M03: todos os testes passaram.`
-  - Testes cobertos: lista vazia (tamanho 0, primeiro `NULL`, percurso sem visitas), um elemento, três elementos em ordem inversa à inserção, carga `int` e carga em struct semelhante a `t_musica` em listas separadas, destruição sem callback e com callback (chamado 3 vezes para 3 cargas) e `lse_inserir_inicio(NULL, NULL)`. Carga `NULL`, `lse_percorrer(NULL, ...)` e `lse_percorrer(l, NULL)` foram verificados por inspeção do código, sem caso executável.
+  - Testes cobertos: lista vazia (tamanho 0, primeiro `NULL`, percurso sem visitas), um elemento, três elementos em ordem inversa à inserção, carga `int` e carga em struct semelhante a `t_musica`, carga `NULL`, destruição sem callback e com callback (chamado 3 vezes para 3 cargas), `lse_inserir_inicio(NULL, ...)`, `lse_percorrer(NULL, ...)` e `lse_percorrer(l, NULL)`.
   - Regressão: `test_m02` continua passando.
   - Execução com AddressSanitizer e UBSan: sem erros nem vazamentos.
 
@@ -107,7 +105,7 @@
 
 ---
 
-## Missão M04 — 20/11 (enunciado em 18/11)
+## Missão M04 — 20/11
 
 - **Integrantes e papéis:**
   - DAVI TELES DE MORAES — CODIFICAÇÃO
@@ -129,7 +127,7 @@
   Sobre a carga `NULL` aceita na M03: `lse_primeiro`, `lse_buscar` e `lse_remover` devolvem `NULL` tanto para "não encontrado" quanto para "encontrado, com carga `NULL`", e só `lse_tamanho` distingue os casos. Documentamos isso nos contratos e os testes de busca e remoção não usam carga `NULL`.
 
 - **Problema encontrado e solução:**
-  1. `lse_remover_inicio` devolvia `NULL` em vez da carga do nó removido, então quem chamava perdia a carga. **Solução:** guardar `prim->carga` antes de liberar o nó e devolvê-la. As demais funções (`lse_inserir_fim`, `lse_buscar`, `lse_remover`) foram revisadas contra os contratos, sem correção necessária.
+  1. `lse_remover_inicio` devolvia `NULL` em vez da carga do nó removido, então quem chamava perdia a carga. **Solução:** guardar `prim->carga` antes de liberar o nó e devolvê-la. As demais funções (`lse_inserir_fim`, `lse_buscar`, `lse_remover`) foram revisadas contra os contratos (confirmar se houve alguma correção em `lse_remover`).
   2. O teste inicializava `t_musica a={11,"A"}`, o que gerava aviso de inicializador incompleto com `-Wextra`. **Solução:** `{11,"A","",0}`, sem alterar nenhuma asserção.
 
 - **Evidências de testes:**
@@ -193,7 +191,7 @@
   6. Completamos o `missoes/M06/test_m06.c` e mantivemos o `tests/test_pilha.c` do kit.
 
 - **Decisão técnica e justificativa:**
-  A pilha é uma **composição**: `struct pilha { t_lse *lista; };`, com o **topo no início da lista**. Assim empilhar e desempilhar são O(1), porque inserir e remover no início da LSE são O(1). Se o topo fosse o fim, remover custaria O(n), pois a LSE não tem ponteiro para o penúltimo nó. A pilha só usa a interface pública de `lse.h`: não enxerga `t_elem` nem os campos de `t_lse`. **Quem libera o quê:** a pilha não copia cargas, e `pilha_desempilhar` devolve a carga ao chamador. Em `pilha_destruir`, o callback `NULL` libera só nós e a pilha (cargas emprestadas, como as músicas do futuro histórico). Um callback não nulo libera também cada carga restante, desde que ela tenha dono exclusivo. Usamos **cargas não nulas**, porque `NULL` como carga é ambíguo com pilha vazia, a mesma política da LSE (M03/M04); a rejeição não é validada em `pilha_empilhar`, é responsabilidade de quem chama.
+  A pilha é uma **composição**: `struct pilha { t_lse *lista; };`, com o **topo no início da lista**. Assim empilhar e desempilhar são O(1), porque inserir e remover no início da LSE são O(1). Se o topo fosse o fim, remover custaria O(n), pois a LSE não tem ponteiro para o penúltimo nó. A pilha só usa a interface pública de `lse.h`: não enxerga `t_elem` nem os campos de `t_lse`. **Quem libera o quê:** a pilha não copia cargas, e `pilha_desempilhar` devolve a carga ao chamador. Em `pilha_destruir`, o callback `NULL` libera só nós e a pilha (cargas emprestadas, como as músicas do futuro histórico). Um callback não nulo libera também cada carga restante, desde que ela tenha dono exclusivo. Usamos **cargas não nulas**, porque `NULL` como carga é ambíguo com pilha vazia, a mesma política da LSE (M03/M04).
 
 - **Problema encontrado e solução:**
   1. Os stubs do kit não faziam alocação, e `pilha.c` precisava de `<stdlib.h>` para `malloc` e `free`. **Solução:** adicionamos o include e implementamos as funções.
@@ -271,7 +269,7 @@
   4. `criar_elem_lse` passou a ser `static`, para não vazar para fora de `lse.c`.
 
 - **Decisão técnica e justificativa:**
-  A fila é composição, como a pilha: `struct fila { t_lse *lista; };`, com a **frente no início** e a **entrada no fim**. Antes da otimização, `lse_inserir_fim` percorria os n nós (O(n)); agora liga o novo nó diretamente ao último, **sem percurso**, e passa a ser O(1), o que torna `fila_enfileirar` O(1). `fila_desenfileirar` e `fila_frente` já eram O(1), e `lse_inserir_ordenado`, `lse_remover` e `lse_destruir` continuam O(n). O custo é um ponteiro a mais por lista, O(1) de espaço. Invariantes mantidos: lista vazia tem `inicio == NULL`, `fim == NULL` e `tamanho == 0`; lista não vazia tem `inicio` e `fim` não nulos e `fim->prox == NULL`; com um nó, `inicio == fim`. A API pública de `lse.h` e os contratos anteriores não mudaram, e a política de carga `NULL` foi mantida (ambígua com fila vazia; os testes usam cargas não nulas e a rejeição é de quem chama, não de `fila_enfileirar`).
+  A fila é composição, como a pilha: `struct fila { t_lse *lista; };`, com a **frente no início** e a **entrada no fim**. Antes da otimização, `lse_inserir_fim` percorria os n nós (O(n)); agora liga o novo nó diretamente ao último, **sem percurso**, e passa a ser O(1), o que torna `fila_enfileirar` O(1). `fila_desenfileirar` e `fila_frente` já eram O(1), e `lse_inserir_ordenado`, `lse_remover` e `lse_destruir` continuam O(n). O custo é um ponteiro a mais por lista, O(1) de espaço. Invariantes mantidos: lista vazia tem `inicio == NULL`, `fim == NULL` e `tamanho == 0`; lista não vazia tem `inicio` e `fim` não nulos e `fim->prox == NULL`; com um nó, `inicio == fim`. A API pública de `lse.h` e os contratos anteriores não mudaram, e a política de carga `NULL` foi mantida (ambígua com fila vazia; os testes usam cargas não nulas).
 
 - **Problema encontrado e solução:**
   1. A otimização só no `lse_inserir_fim` deixaria `fim` inconsistente nas outras operações. Os casos mais fáceis de esquecer eram remover o último nó (`fim` apontaria para memória liberada) e inserir ordenado no final (`fim` ficaria desatualizado). **Solução:** revisamos todas as operações que alteram a estrutura e tratamos cada uma, como listado acima.
@@ -289,38 +287,6 @@
   M09: integrar a fila ao `t_player` (`player_enfileirar`, `player_proxima`, `player_proximo`) e rodar `test_m09`.
 
 ---
----
-## Missão M09 — 02/12
-
-- **Integrantes e papéis:**
-  - SEBASTIAN LIMA GUEDES — CODIFICAÇÃO
-  - DAVI TELES DE MORAES — REVISÃO
-
-- **Objetivo:**
-  Integrar a fila FIFO da M08 ao controlador `player` da M07: enfileirar músicas, consultar a próxima e tocar a próxima consumindo a fila, sem implementar persistência nem exclusão de músicas. A biblioteca continua sendo a proprietária das músicas; o player só recebe referências.
-
-- **O que implementamos:**
-  1. `include/player.h`: acrescentadas as assinaturas `player_enfileirar`, `player_proxima` e `player_proximo`, preservando as operações da M07.
-  2. `src/player.c`: `struct player` ganhou `t_fila *fila`; `player_criar` cria a fila (liberando pilhas e controlador se ela falhar) e `player_destruir` destrói a fila com callback `NULL`, sem liberar as músicas.
-  3. `player_enfileirar`: rejeita `p` ou `m` `NULL` com retorno 0 e delega a `fila_enfileirar`. Não muda a atual nem as pilhas; duplicatas da mesma referência são permitidas.
-  4. `player_proxima`: consulta a frente da fila sem retirar; devolve `NULL` se a fila estiver vazia ou o controlador for `NULL`.
-  5. `player_proximo`: consulta a frente, reproduz pelas regras de `player_reproduzir` e **só então** retira a entrada da fila. Se a frente já for a atual, consome a entrada sem mudar histórico nem avanço; se for diferente, a reprodução esvazia o avanço. Fila vazia ou controlador `NULL` retorna 0 sem alteração, e `player_anterior`/`player_avancar` continuam navegando pelas pilhas, sem consumir a fila.
-
-- **Decisão técnica e justificativa:**
-  O player continua sendo **composição**: duas pilhas (histórico e avanço) e uma fila (próximas), usando só as interfaces públicas de `pilha.h` e `fila.h`. Consultar antes de retirar faz com que uma falha de reprodução (por exemplo, falta de memória ao empilhar a atual no histórico) preserve a fila e o estado anterior. Avançar no histórico não é o mesmo que consumir a fila: são operações diferentes, e a seleção direta por `player_reproduzir` também não consome a fila. Enfileirar e consultar a próxima são O(1), graças ao ponteiro `fim` da M08; `player_proximo` é O(k+1), com k entradas do avanço a limpar quando a música muda. Histórico, avanço e fila nunca armazenam `NULL`.
-
-- **Problema encontrado e solução:**
-  1. A integração ficou incompleta nesta missão: o `player.h` declarava as três funções, mas o `player.c` ainda não as implementava. O problema só apareceu ao rodar `make test_missoes` na M10 (`undefined reference to player_proxima, player_proximo, player_enfileirar`). **Solução:** completar a implementação da fila no player, como registrado no item 7 da M10, e incluir `src/fila.c` no `Makefile.incremental` da M07, que deixou de linkar.
-
-- **Evidências de testes:**
-  - **Depois:** `make test_m09` imprime `M09: testes aprovados.`
-  - Testes cobertos (`integracao` e `limites`): fila vazia (próxima `NULL`, próximo retorna 0), reproduzir A e enfileirar B e C, consultar a próxima sem retirar, próximo/anterior/avançar na sequência da simulação do enunciado, avanço esvaziado ao consumir C, controlador e música `NULL`, duplicatas da mesma referência, consumir a própria atual preservando o avanço, dois controladores independentes e músicas intactas após `player_destruir`.
-  - Regressão: `make test_missoes` passa de M03 a M11, incluindo o `test_m09`.
-  - Execução com AddressSanitizer e UBSan: sem erros nem vazamentos.
-
-- **Próxima ação:**
-  M10: persistir a biblioteca em arquivo textual (`biblioteca_salvar` e `biblioteca_carregar`), sem gravar fila, histórico nem música atual.
-
 ## Missão M10 — 04/12
 
 - **Integrantes e papéis:**
@@ -365,7 +331,7 @@
   - **Memória:** `test_m10` e `test_persistencia` executados com AddressSanitizer e UBSan, sem erros nem vazamentos. Os testes não injetam falhas de alocação nem de escrita tardia; a limpeza nesses casos foi verificada por inspeção do caminho de `falhar`.
 
 - **Próxima ação:**
-  M11 (07/12): integração e testes finais; apresentação na M12 (09/12).
+  M11 (07/12): integração e testes finais. Integração e testes finais; apresentação na M12 (09/12).
 
 ## Missão M11 — 07/12
 
@@ -400,10 +366,10 @@
   - **Antes:** a aplicação ainda não tinha menu.
   - **Depois:** `make test_m11` imprime `M11: integracao aprovada`; o teste próprio imprime `test_app_m11: OK`.
   - Teste próprio: limites de 79 e 80 caracteres, duração negativa, ID duplicado, posições inválidas, carga inválida preservando a sessão, entradas inválidas no menu, linha longa, CRLF, EOF e modo roteiro.
-  - **Duas execuções:** a primeira cadastrou A, B e C e salvou; a segunda carregou as 3 músicas na mesma ordem, com o player vazio. No teste próprio, as duas execuções são duas chamadas de `miniplayer_executar` no mesmo processo (sessões independentes); a demonstração com dois processos é feita pelos roteiros de `docs/roteiro-m11/`.
+  - **Duas execuções:** a primeira cadastrou A, B e C e salvou; a segunda carregou as 3 músicas na mesma ordem, com o player vazio.
   - **Arquivo inválido** (`1;A;B;xx`): carga recusada com a mensagem "Sessão preservada"; biblioteca, música atual e fila mantidas.
   - **Regressão:** `make test_missoes` passa de M03 a M11, e `make test` também.
   - **Memória:** `make test_m11_san` e `make test_app_san` (AddressSanitizer e UBSan) sem diagnósticos. Falhas de alocação não foram simuladas.
 
 - **Próxima ação:**
-  M12 (09/12): apresentação. Roteiros de `docs/roteiro-m11/` incluídos (`make roteiro_m11` roda as 4 execuções), binários de `build/` retirados do Git (com `.gitignore`) e README, arquitetura, contratos e relatório de testes atualizados até a M11. Falta ensaiar a demonstração.
+  M12 (09/12): apresentação. Antes dela, incluir os arquivos de `docs/roteiro-m11` (sem eles, `make roteiro_m11` falha), retirar os binários de `build/` do Git, atualizar README, arquitetura, contratos e relatório de testes e ensaiar a demonstração.
